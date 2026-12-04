@@ -56,15 +56,26 @@ Close the Ubuntu window and open it again (so the group change takes effect).
 
 ## Step 4 · Simulator (Webots + ROS 2, eight Crazyflie drones)
 
-The simulator is provided by the chair in a separate repository.
+The simulator comes from the chair's repository
+[FEDT-Bigrid-UAS](https://github.com/ShaneCan/FEDT-Bigrid-UAS) (MIT license, Tianxiong Zhang). We use our pinned
+copy [FEDT-Bigrid-UAS-topic11](https://github.com/GungorFrankie/FEDT-Bigrid-UAS-topic11): the chair's version
+`0b01ccd` (10 Nov 2026, tag `topic11-base`) plus one commit that mounts the WSL display into the container. The
+chair's repository has changed since then (see the note below), so use the copy to get exactly the tested set-up.
+It is private: ask Hüseyin to add you as a collaborator first.
 
 ```bash
 cd ~
-git clone https://github.com/ShaneCan/FEDT-Bigrid-UAS.git
-cd FEDT-Bigrid-UAS/cps.asset.crazyflie
-bash controller/cf.PyControl/bin/start_dssim_docker.sh --action build   # first time only, 20-40 min
-bash controller/cf.PyControl/bin/start_dssim_docker.sh                  # start
+git clone https://github.com/GungorFrankie/FEDT-Bigrid-UAS-topic11.git ~/FEDT-Bigrid-UAS
+cd ~/FEDT-Bigrid-UAS/cps.asset.crazyflie
+bash controller/cf.PyControl/bin/start_dssim_docker.sh webots --action build   # first time only, 20-40 min
+bash controller/cf.PyControl/bin/start_dssim_docker.sh webots                  # start
 ```
+
+> **Newer chair version (from 17 Nov 2026).** If you use the chair's current repository instead: leave out `webots`
+> (the script adds it itself), build with `--action build` before the first start, and switch to the eight-drone
+> world, whose positions match our `pipeline/world.json`:
+> `cd simulation/ds-crazyflies-ext/simulation.ds-crazyflies && cp -n crazyflie.wbt crazyflie.original.wbt && cp crazyflie8.wbt crazyflie.wbt`.
+> The default world there has 12 drones at other positions, and the flight scripts would refuse to fly.
 
 A Webots window opens and the terminal prints `READY ... drones=[231, ..., 238]`.
 Leave this terminal open while you work; **Ctrl+C** stops the simulator.
@@ -157,7 +168,9 @@ is running: they use the same ports.
 | Symptom | Cause | Fix |
 |---|---|---|
 | `Startup failed: Simulator exited during startup` | (a) false alarm, or (b) the WSL display stopped working | (a) run the `curl` check of step 4; (b) in PowerShell `wsl --shutdown`, reopen Ubuntu, start again |
-| `start_dssim_docker.sh: the following arguments are required: backend` | simulator name missing | add `webots` to the command |
+| `start_dssim_docker.sh: the following arguments are required: backend` | simulator name missing (pinned copy) | add `webots` to the command |
+| `start_dssim_docker.sh: unrecognized arguments: webots` | you use the chair's newer version | leave out `webots` (see the note in step 4) |
+| Flight refused: drones not at their start positions, 12 drones in Webots | the newer chair version loads its 12-drone world | copy `crazyflie8.wbt` over `crazyflie.wbt` (note in step 4) |
 | Flight script: `NOT FLOWN: cf233 is at (…)` | drones still where the last flight ended | restart the simulator |
 | Script waits forever, positions frozen | simulation clock stopped (Webots paused or closed) | press play in Webots or restart the simulator |
 | The language model needs minutes per request | part of the model runs on the CPU (`ollama ps` shows e.g. `18%/82% CPU/GPU`), slowed further by Webots' software rendering | close other programs that use the GPU; measure LLM times with the simulator closed |

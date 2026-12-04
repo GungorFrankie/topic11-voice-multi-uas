@@ -29,7 +29,7 @@ else
   fail "docker" "see SETUP.md, step 3"
 fi
 [ -d "$HOME/FEDT-Bigrid-UAS" ] && pass "simulator repository ~/FEDT-Bigrid-UAS" \
-  || fail "simulator repository" "git clone https://github.com/ShaneCan/FEDT-Bigrid-UAS.git ~/FEDT-Bigrid-UAS"
+  || fail "simulator repository" "git clone https://github.com/GungorFrankie/FEDT-Bigrid-UAS-topic11.git ~/FEDT-Bigrid-UAS"
 
 echo "4. Ollama and the model"
 if command -v ollama >/dev/null; then
@@ -52,7 +52,7 @@ echo "6. Simulator running?"
 if curl -s --max-time 3 http://127.0.0.1:5000/status | grep -q '"connected": *true'; then
   pass "drones answer on ports 5000-5007"
 else
-  info "simulator not running" "cd ~/FEDT-Bigrid-UAS/cps.asset.crazyflie && bash controller/cf.PyControl/bin/start_dssim_docker.sh"
+  info "simulator not running" "cd ~/FEDT-Bigrid-UAS/cps.asset.crazyflie && bash controller/cf.PyControl/bin/start_dssim_docker.sh webots"
 fi
 
 echo "7. Offline self-test of this repository (no simulator, no LLM needed)"

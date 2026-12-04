@@ -7,17 +7,18 @@
 
 The simulator is the Crazyflie digital twin in the chair's repository
 [FEDT-Bigrid-UAS](https://github.com/ShaneCan/FEDT-Bigrid-UAS) (tested at commit `0b01ccd`,
-"update interfaces for new crazyswarm2", 10 Nov 2026). It runs in Docker: Ubuntu 22.04, ROS 2 Humble,
+"update interfaces for new crazyswarm2", 10 Nov 2026). We keep a pinned copy of exactly that version, plus a WSL
+display mount, at [FEDT-Bigrid-UAS-topic11](https://github.com/GungorFrankie/FEDT-Bigrid-UAS-topic11). It runs in Docker: Ubuntu 22.04, ROS 2 Humble,
 Webots R2025a, eight simulated Crazyflie 2.1 drones (`cf231` … `cf238`).
 
 Tested host: Windows 11, WSL2 with Ubuntu 24.04, Docker Engine with Compose v2, WSLg for the window.
 
 ```bash
-git clone https://github.com/ShaneCan/FEDT-Bigrid-UAS.git
-cd FEDT-Bigrid-UAS/cps.asset.crazyflie
-bash controller/cf.PyControl/bin/start_dssim_docker.sh --action build   # first time only, takes a while
-bash controller/cf.PyControl/bin/start_dssim_docker.sh                  # start; wait for READY
-# without a window:  ... start_dssim_docker.sh --headless
+git clone https://github.com/GungorFrankie/FEDT-Bigrid-UAS-topic11.git ~/FEDT-Bigrid-UAS
+cd ~/FEDT-Bigrid-UAS/cps.asset.crazyflie
+bash controller/cf.PyControl/bin/start_dssim_docker.sh webots --action build   # first time only, takes a while
+bash controller/cf.PyControl/bin/start_dssim_docker.sh webots                  # start; wait for READY
+# without a window:  ... start_dssim_docker.sh webots --headless
 ```
 
 Ctrl+C stops and removes the container.

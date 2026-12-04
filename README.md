@@ -148,7 +148,7 @@ python3 score.py --tag v2-c3
 ## Acknowledgements
 
 The simulator is the Crazyflie digital twin of the FEDT-Bigrid-UAS repository provided by the chair
-(commit `0b01ccd`). The 4D planner is [4DPlanning](https://github.com/amathsow/4DPlanning) by Sow et al. (2026).
+(commit `0b01ccd`; pinned copy: [FEDT-Bigrid-UAS-topic11](https://github.com/GungorFrankie/FEDT-Bigrid-UAS-topic11)). The 4D planner is [4DPlanning](https://github.com/amathsow/4DPlanning) by Sow et al. (2026).
 Neither is included here; see the set-up notes and [docs/references.md](docs/references.md).
 
 ## License
