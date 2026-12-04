@@ -61,7 +61,38 @@ In a second Ubuntu terminal:
 curl -s http://127.0.0.1:5000/status | head -c 120; echo
 ```
 
-`"connected":true` means the simulator is ready, **even if the start script printed "Startup failed"**.
+`"connected":true` means the simulator is ready. The start terminal prints `READY — cf231, …, cf238` and stays open;
+**Ctrl+C** there stops the simulator.
+
+## Updating our copy
+
+When the copy gets a fix (for example the launcher fix of 5 Dec 2026), update instead of reinstalling:
+
+```bash
+docker stop fedt-crazyflies-dev 2>/dev/null        # or Ctrl+C in the simulator terminal
+cd ~/FEDT-Bigrid-UAS
+git pull
+git log --oneline -1                                # shows the newest commit of the copy
+cd cps.asset.crazyflie
+bash controller/cf.PyControl/bin/start_dssim_docker.sh webots
+```
+
+- **No new build** is needed when only the start script (`controller/cf.PyControl/bin/`) changed. When files that go
+  into the image changed (`config.json`, other files under `controller/`, the `Dockerfile`), run
+  `start_dssim_docker.sh webots --action build` once before starting; it is quick because most steps are cached.
+- `git pull` refuses with "Your local changes … would be overwritten": you changed a file in the simulator folder.
+  `git status --short` shows which. If you do not need the change: `git stash`, then `git pull` again.
+
+### Changes in our copy
+
+| Commit | Change |
+|---|---|
+| `0b01ccd` (tag `topic11-base`) | the chair's original version, 10 Nov 2026 |
+| `2b777f9` | WSL display mount; optional WSL GPU example |
+| `2be7e12` | `UPSTREAM.md`, needed by the Dockerfile |
+| `72f7ea0` | empty `.runtime` folder, so the start script can write to it |
+| `8b6e5ff` | `src/wall_following/` and `wall_port`, needed by the start services |
+| `495b6e0` | start script watches the right container: no more false "Startup failed", READY is shown, Ctrl+C stops the simulator |
 
 ## If something goes wrong
 
@@ -71,5 +102,5 @@ curl -s http://127.0.0.1:5000/status | head -c 120; echo
 | `Unsupported arguments: webots` or `unrecognized arguments: webots` | you are in the chair's newer version, not our copy | `git -C ~/FEDT-Bigrid-UAS log --oneline -1` must show our copy's latest commit; otherwise repeat steps 1–4 |
 | Build stops at `COPY … UPSTREAM.md` or `compat/bridge.py` | you cloned the chair's repository instead of our copy | repeat steps 1–4 with our copy |
 | `Permission denied: … .runtime/launcher.json` | `.runtime` was created by Docker as `root` | `sudo rm -rf …/simulation.ds-crazyflies/.runtime && mkdir …/simulation.ds-crazyflies/.runtime`, then start again |
-| `Startup failed` but `curl` shows `"connected":true` | false alarm of the start script | nothing to do |
+| `Startup failed` but `curl` shows `"connected":true` | older clone, before the launcher fix | update the copy (section above) |
 | `Startup failed` and `curl` shows nothing | Webots closed | read `simulation/ds-crazyflies-ext/simulation.ds-crazyflies/.runtime/webots.log`; if the display is the cause, run `wsl --shutdown` in Windows PowerShell and start again |

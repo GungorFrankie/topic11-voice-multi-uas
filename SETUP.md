@@ -78,8 +78,10 @@ bash controller/cf.PyControl/bin/start_dssim_docker.sh webots                  #
 > `cd simulation/ds-crazyflies-ext/simulation.ds-crazyflies && cp -n crazyflie.wbt crazyflie.original.wbt && cp crazyflie8.wbt crazyflie.wbt`.
 > The default world there has 12 drones at other positions, and the flight scripts would refuse to fly.
 
-A Webots window opens and the terminal prints `READY ... drones=[231, ..., 238]`.
-Leave this terminal open while you work; **Ctrl+C** stops the simulator.
+A Webots window opens; after about a minute the terminal prints `READY — cf231, …, cf238` and stays open.
+Leave this terminal open while you work and run everything else in a second terminal; **Ctrl+C** stops the
+simulator. Already installed and want the latest fixes of our copy? See
+[docs/simulator_clean_install.md](docs/simulator_clean_install.md#updating-our-copy).
 
 **Check** (in a second Ubuntu window):
 
@@ -87,8 +89,8 @@ Leave this terminal open while you work; **Ctrl+C** stops the simulator.
 curl -s http://127.0.0.1:5000/status | head -c 120; echo
 ```
 
-If this prints drone data with `"connected":true`, the simulator is ready, **even if the start script printed
-"Startup failed"** (the script sometimes gives up waiting although the simulator is running).
+If this prints drone data with `"connected":true`, the simulator is ready. (Clones from before 5 Dec 2026 printed a
+false "Startup failed" although the simulator was running; `git pull` in `~/FEDT-Bigrid-UAS` fixes it.)
 
 ## Step 5 · Local language model (Ollama + Qwen3 4B)
 
@@ -168,7 +170,7 @@ is running: they use the same ports.
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `Startup failed: Simulator exited during startup` | (a) false alarm, or (b) the WSL display stopped working | (a) run the `curl` check of step 4; (b) in PowerShell `wsl --shutdown`, reopen Ubuntu, start again |
+| `Startup failed: Simulator exited during startup` | (a) an older clone of our copy with the launcher bug, or (b) the WSL display stopped working | (a) update the copy (`git pull`, see [updating](docs/simulator_clean_install.md#updating-our-copy)); (b) in PowerShell `wsl --shutdown`, reopen Ubuntu, start again |
 | `start_dssim_docker.sh: the following arguments are required: backend` | simulator name missing (pinned copy) | add `webots` to the command |
 | `start_dssim_docker.sh: unrecognized arguments: webots` | you use the chair's newer version | leave out `webots` (see the note in step 4) |
 | Flight refused: drones not at their start positions, 12 drones in Webots | the newer chair version loads its 12-drone world | copy `crazyflie8.wbt` over `crazyflie.wbt` (note in step 4) |
