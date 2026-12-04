@@ -15,9 +15,9 @@ Tested host: Windows 11, WSL2 with Ubuntu 24.04, Docker Engine with Compose v2, 
 ```bash
 git clone https://github.com/ShaneCan/FEDT-Bigrid-UAS.git
 cd FEDT-Bigrid-UAS/cps.asset.crazyflie
-bash controller/cf.PyControl/bin/start_dssim_docker.sh webots --action build   # first time only, takes a while
-bash controller/cf.PyControl/bin/start_dssim_docker.sh webots                  # start; wait for READY
-# without a window:  ... start_dssim_docker.sh webots --headless
+bash controller/cf.PyControl/bin/start_dssim_docker.sh --action build   # first time only, takes a while
+bash controller/cf.PyControl/bin/start_dssim_docker.sh                  # start; wait for READY
+# without a window:  ... start_dssim_docker.sh --headless
 ```
 
 Ctrl+C stops and removes the container.

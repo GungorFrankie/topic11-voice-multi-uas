@@ -52,7 +52,7 @@ echo "6. Simulator running?"
 if curl -s --max-time 3 http://127.0.0.1:5000/status | grep -q '"connected": *true'; then
   pass "drones answer on ports 5000-5007"
 else
-  info "simulator not running" "cd ~/FEDT-Bigrid-UAS/cps.asset.crazyflie && bash controller/cf.PyControl/bin/start_dssim_docker.sh webots"
+  info "simulator not running" "cd ~/FEDT-Bigrid-UAS/cps.asset.crazyflie && bash controller/cf.PyControl/bin/start_dssim_docker.sh"
 fi
 
 echo "7. Offline self-test of this repository (no simulator, no LLM needed)"

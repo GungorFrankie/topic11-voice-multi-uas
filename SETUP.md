@@ -62,8 +62,8 @@ The simulator is provided by the chair in a separate repository.
 cd ~
 git clone https://github.com/ShaneCan/FEDT-Bigrid-UAS.git
 cd FEDT-Bigrid-UAS/cps.asset.crazyflie
-bash controller/cf.PyControl/bin/start_dssim_docker.sh webots --action build   # first time only, 20-40 min
-bash controller/cf.PyControl/bin/start_dssim_docker.sh webots                  # start
+bash controller/cf.PyControl/bin/start_dssim_docker.sh --action build   # first time only, 20-40 min
+bash controller/cf.PyControl/bin/start_dssim_docker.sh                  # start
 ```
 
 A Webots window opens and the terminal prints `READY ... drones=[231, ..., 238]`.
