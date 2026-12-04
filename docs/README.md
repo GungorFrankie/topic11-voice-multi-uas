@@ -7,6 +7,7 @@
 5. [First results](05_results.md)
 6. [Task 5: 4D compiler and flight](../task5_compiler/README.md)
 7. [References](references.md)
+8. [Clean (re)install of the simulator](simulator_clean_install.md)
 
 Study notes and speaker script for the initial presentation are kept as a shared document; export them
 (Export → Markdown or PDF) into `presentations/2026-11-17_initial/` before submission.

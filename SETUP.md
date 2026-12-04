@@ -59,8 +59,10 @@ Close the Ubuntu window and open it again (so the group change takes effect).
 The simulator comes from the chair's repository
 [FEDT-Bigrid-UAS](https://github.com/ShaneCan/FEDT-Bigrid-UAS) (MIT license, Tianxiong Zhang). We use our pinned
 copy [FEDT-Bigrid-UAS-topic11](https://github.com/GungorFrankie/FEDT-Bigrid-UAS-topic11): the chair's version
-`0b01ccd` (10 Nov 2026, tag `topic11-base`) plus one commit that mounts the WSL display into the container. The
-chair's repository has changed since then (see the note below), so use the copy to get exactly the tested set-up.
+`0b01ccd` (10 Nov 2026, tag `topic11-base`) plus a WSL display mount and the files that version needs but that are
+not in the chair's repository. The chair's repository has changed since then (see the note below), so use the copy
+to get exactly the tested set-up. **Another simulator folder already on the computer?** Follow
+[docs/simulator_clean_install.md](docs/simulator_clean_install.md) first.
 
 ```bash
 cd ~
