@@ -15,6 +15,7 @@
 | `commands_eval.txt` | evaluation test set: 25 requests in 6 categories with expected outcomes | [05](../docs/05_results.md) |
 | `run_eval.py` | runs the evaluation set once and compares LLM only vs. validators with 0/1/3 correction rounds | [05](../docs/05_results.md) |
 | `world_v2.json`, `mission_schema_v2.json` | world v2 (campus, inspections) and mission language v0.2 with `inspect` | [06](../docs/06_world_v2.md) |
+| `allocator.py` | RQ3: code chooses the drones for the model's jobs (`--allocator`) | [06](../docs/06_world_v2.md#prompt-v32-and-the-allocator-setting-rq3) |
 | `geometry.py` | distances, inspection flights and battery estimate for world v2 | [06](../docs/06_world_v2.md) |
 | `examples_v2/` | valid and broken missions for world v2 | [06](../docs/06_world_v2.md) |
 | `commands_eval_v2.txt` | evaluation set for world v2: 51 requests in 7 categories, with fleet states | [06](../docs/06_world_v2.md) |

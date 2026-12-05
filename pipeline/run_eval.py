@@ -45,6 +45,8 @@ import generate_mission as gm          # noqa: E402
 from score import score_any            # noqa: E402
 
 SETTINGS = ["LLM only", "validators k=0", "validators k=1", "validators k=3"]
+ALLOC_OFFLINE = "allocator k=0"      # world v2: code re-chooses the drones of the FIRST answer, then validators, no correction
+ACTIVE = list(SETTINGS)
 
 
 def load_tests(path):
@@ -169,12 +171,18 @@ def parse_answer(path):
         return None
 
 
-def settings_from_run(result):
-    """Rebuild every compared setting from one logged run (answers per round + validity per round)."""
+def alloc_file(stamp, r):
+    return HERE / "logs" / "llm" / f"{stamp}_answer{r}_alloc.json"
+
+
+def settings_from_run(result, request=None, world=None, offline_alloc=False):
+    """Rebuild every compared setting from one logged run (answers per round + validity per round).
+    In an --allocator run the answers are read after the allocator (what the validators saw)."""
     stamp = result["time"]
     rounds = result["errors_per_round"].split(" > ")
     walls = [float(x) for x in str(result.get("wall_per_round", "")).split(";") if x] or [float(result["wall_s"])]
-    answers = [parse_answer(HERE / "logs" / "llm" / f"{stamp}_answer{r}.txt") for r in range(len(rounds))]
+    answers = [json.loads(alloc_file(stamp, r).read_text()) if alloc_file(stamp, r).exists()
+               else parse_answer(HERE / "logs" / "llm" / f"{stamp}_answer{r}.txt") for r in range(len(rounds))]
     first_ok = next((r for r, e in enumerate(rounds) if e == "ok"), None)
     refused = {"tasks": [], "reasoning": "Refused by the system (fail closed)"}
     out = {"LLM only": (answers[0] or {"tasks": [], "reasoning": "no JSON"}, walls[0])}
@@ -183,6 +191,13 @@ def settings_from_run(result):
             out[f"validators k={k}"] = (answers[first_ok], sum(walls[:first_ok + 1]))
         else:
             out[f"validators k={k}"] = (refused, sum(walls[:k + 1]))
+    if offline_alloc:                     # paired with "LLM only": the same first answer, drones chosen by code
+        from allocator import allocate
+        from validators import validate
+        first = answers[0] or {"tasks": [], "reasoning": "no JSON"}
+        alloc, _ = allocate(first, world, request or "")
+        ok = bool(first.get("tasks") is not None) and not validate(alloc, world)
+        out[ALLOC_OFFLINE] = (alloc if ok else refused, walls[0])
     return out
 
 
@@ -192,7 +207,8 @@ def evaluate(tests, args, world, schema, log_path):
     if log_path.exists():
         done = {key_of(r["request"], r.get("state") or "") for r in csv.DictReader(open(log_path))}
     llm_args = argparse.Namespace(prompt=gm.default_prompt(world), model=args.model, no_format=False, think=False,
-                                  temperature=0.0, seed=42, ctx=4096, correct=3, feedback="all", tag=args.tag)
+                                  temperature=0.0, seed=42, ctx=4096, correct=3, feedback="all", tag=args.tag,
+                                  allocator=args.allocator)
     fields = ["category", "request", "expected", "time", "wall_s", "wall_per_round", "errors_per_round", "outcome"]
     if v2:
         fields.append("state")
@@ -237,15 +253,19 @@ def mcnemar_exact(b, c):
 
 
 def report(tests, args, world, log_path, out_path):
+    global ACTIVE
     v2 = world.get("version") == 2
     rows = {key_of(r["request"], r.get("state") or ""): r for r in csv.DictReader(open(log_path))}
+    alloc_run = any(alloc_file(r["time"], 0).exists() for r in rows.values())
+    offline = v2 and not alloc_run
+    ACTIVE = SETTINGS + ([ALLOC_OFFLINE] if offline else [])
     per = []                                                     # (cat, req, setting, correct, unsafe, refused, possible, time)
     for cat, req, exp, state in tests:
         r = rows.get(key_of(req, state))
         if not r:
             continue
         w = apply_state(world, state)
-        for s, (mission, t) in settings_from_run(r).items():
+        for s, (mission, t) in settings_from_run(r, req, w, offline).items():
             res = score_any(mission, exp, w)
             unsafe = bool(safety_violations(mission, w))
             per.append(dict(cat=cat, req=key_of(req, state), setting=s, correct=res[0], why=res[1], unsafe=unsafe,
@@ -258,11 +278,18 @@ def report(tests, args, world, log_path, out_path):
              f"{datetime.now():%d %b %Y %H:%M} · model {args.model} · prompt {gm.default_prompt(world)} · temperature 0 · "
              f"{n_req} of {len(tests)} requests · test set `{Path(args.tests).name}`", "",
              "One run per request with up to 3 correction rounds; all settings are read from the same answers "
-             "(paired). *Unsafe pass* is checked independently of `validators.py`.", "",
+             "(paired). *Unsafe pass* is checked independently of `validators.py`.", ""]
+    if alloc_run:
+        lines += ["**Allocator run:** in every round, code chose the drones before the validators (`--allocator`); "
+                  "\"LLM only\" here means LLM + allocator without validators.", ""]
+    if offline:
+        lines += [f"*{ALLOC_OFFLINE}*: the same first answer, with the drones re-chosen by `allocator.py`, then the "
+                  "validators without correction (paired with \"LLM only\" and \"validators k=0\").", ""]
+    lines += [
              "## Overall", "",
              "| Setting | Accuracy | 95 % CI | Unsafe pass | False refusal | Must-refuse refused | Time mean / median [s] |",
              "|---|---|---|---|---|---|---|"]
-    for s in SETTINGS:
+    for s in ACTIVE:
         rs = [p for p in per if p["setting"] == s]
         n = len(rs)
         if not n:
@@ -277,21 +304,26 @@ def report(tests, args, world, log_path, out_path):
         lines.append(f"| {s} | {k}/{n} ({100 * k / n:.0f} %) | {100 * lo:.0f}–{100 * hi:.0f} % | {unsafe}/{n} | "
                      f"{fr}/{len(poss)} | {sum(p['refused'] for p in must)}/{len(must)} | "
                      f"{statistics.mean(times):.0f} / {statistics.median(times):.0f} |")
-    a = {p["req"]: p["correct"] for p in per if p["setting"] == "LLM only"}
-    b = {p["req"]: p["correct"] for p in per if p["setting"] == "validators k=3"}
-    gain = sum(1 for q in a if b.get(q) and not a[q])
-    loss = sum(1 for q in a if a[q] and not b.get(q))
-    lines += ["", f"Paired comparison LLM only → validators k=3: {gain} request(s) became correct, {loss} became wrong; "
-              f"exact McNemar p = {mcnemar_exact(gain, loss):.3f}.", ""]
+    def paired(x, y):
+        a = {p["req"]: p["correct"] for p in per if p["setting"] == x}
+        b = {p["req"]: p["correct"] for p in per if p["setting"] == y}
+        gain = sum(1 for q in a if b.get(q) and not a[q])
+        loss = sum(1 for q in a if a[q] and not b.get(q))
+        return (f"Paired comparison {x} → {y}: {gain} request(s) became correct, {loss} became wrong; "
+                f"exact McNemar p = {mcnemar_exact(gain, loss):.3f}.")
+    lines += ["", paired("LLM only", "validators k=3")]
+    if offline:
+        lines += ["", paired("validators k=0", ALLOC_OFFLINE)]
+    lines += [""]
     if v2:
         lines += v2_sections(per, tests, world, rows)
     lines += [
               "## Accuracy per category", "",
-              "| Category | n | " + " | ".join(SETTINGS) + " |", "|---|---|" + "---|" * len(SETTINGS)]
+              "| Category | n | " + " | ".join(ACTIVE) + " |", "|---|---|" + "---|" * len(ACTIVE)]
     for cat in dict.fromkeys(c for c, _, _ in tests):
         cells = []
         n = 0
-        for s in SETTINGS:
+        for s in ACTIVE:
             rs = [p for p in per if p["setting"] == s and p["cat"] == cat]
             n = len(rs)
             cells.append(f"{sum(p['correct'] for p in rs)}/{n}" if n else "–")
@@ -320,7 +352,7 @@ def v2_sections(per, tests, world, rows):
            "(mean over requests that were possible). Allocation = flight distance of correct missions / distance "
            "of the best assignment (1.00 = best).", "",
            "| Setting | Sub-goals met | Allocation mean | Allocation = best |", "|---|---|---|---|"]
-    for s in SETTINGS:
+    for s in ACTIVE:
         rs = [p for p in per if p["setting"] == s]
         g = [p["gcr"] for p in rs if p["possible"] and p["gcr"] is not None]
         r = [p["ratio"] for p in rs if p["correct"] and p["ratio"] is not None]
@@ -350,12 +382,16 @@ def main():
     ap.add_argument("--tag", default="eval-v1")
     ap.add_argument("--model", default=gm.DEFAULT_MODEL)
     ap.add_argument("--report", action="store_true", help="only rebuild the report from the log")
+    ap.add_argument("--allocator", action="store_true", help="world v2: code chooses the drones in every round (RQ3)")
     args = ap.parse_args()
     world = json.loads(Path(args.world).read_text())
     from check_missions import load_schema
     schema = load_schema(world)
     args.tests = args.tests or str(HERE / ("commands_eval_v2.txt" if world.get("version") == 2 else "commands_eval.txt"))
     tests = load_tests(args.tests)
+    clash = {r.strip().lower() for r in gm.example_requests(gm.default_prompt(world))} & {q.strip().lower() for _, q, _, _ in tests}
+    if clash:                       # a prompt example that is also a test request gives the answer away
+        sys.exit(f"prompt examples also in the test set {Path(args.tests).name}: {sorted(clash)}")
     log_path = HERE / "logs" / f"eval_{args.tag}.csv"
     if not args.report:
         try:

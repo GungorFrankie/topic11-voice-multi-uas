@@ -128,9 +128,55 @@ python3 run_eval.py --world world_v2.json --tag eval-v2.1
 python3 run_eval.py --world world_v2.json --tests commands_eval_v2_new.txt --tag eval-v2.1-new
 ```
 
+## Eval-v2.1 results (5 Dec 2026)
+
+Reports: [eval_eval-v2.1.md](../pipeline/results/eval_eval-v2.1.md) (51 known requests),
+[eval_eval-v2.1-new.md](../pipeline/results/eval_eval-v2.1-new.md) (17 new requests). With up to 3 correction rounds:
+41/51 (80 %) and 12/17 (71 %) correct, 0 unsafe passes, must-refuse 10/10 and 4/4. The model alone improved from
+31 % to 61 % because it now refuses impossible requests itself, but false refusals rose from 1 to 7 of 36. Causes:
+two prompt examples were identical to test requests (request 27 copied the example's "helipad is closed" although it
+was open), and the model kept a drone that could not do the job through all correction rounds (3, 5, 23, 30; new 6, 7).
+
+## Prompt v3.2 and the allocator setting (RQ3)
+
+**Prompt v3.2:** three new examples (an ordered delivery + inspection, a parallel delivery + inspection, a refusal
+for a place that does not exist). No example request, and no example delivery job, appears in any test set; the
+refusal does not depend on a state that can change. `run_eval.py` stops if an example request is also a test request.
+
+**Allocator** (`pipeline/allocator.py`, option `--allocator`): the model decides *what* is done; code chooses *which
+drone*. All assignments of the mission's drone chains to suitable drones (capability, payload, idle, battery over the
+whole chain) are tried and the shortest is taken; drones named in the request are kept and left to the validators;
+order and `after` stay as written. If no assignment works, the mission goes to the validators unchanged (fail closed).
+Checked before any model run: 46 of 46 ideal missions with randomly wrong (also invented) drones were repaired to valid,
+correct missions at the best distance.
+
+Two ways it appears in the reports:
+- **`allocator k=0`** (every world v2 report): the same first answer with the drones re-chosen, then the validators
+  without correction, paired with "LLM only" and "validators k=0".
+- **`--allocator` run:** the allocator runs on every round, with correction, as a separate run.
+
+**Hypotheses, written before the runs (5 Dec 2026, 23:30):**
+1. Allocation of correct missions is about 1.00 × the best distance (eval-v2.1: 1.19 ×).
+2. False refusals caused by a drone kept through all rounds (C1/E1 loops) disappear; false refusals with up to 3
+   rounds fall below eval-v2.1's 7 of 36.
+3. Accuracy with up to 3 rounds is higher with the allocator than without, on the same requests.
+4. Fewer correction rounds, so a lower mean time per request.
+5. Errors of meaning do not change: "emergency room" vs. ER, ignored "then", replaced objects, invented facts.
+6. Unsafe passes with validators stay 0.
+
+Runs (prompt and validators frozen after this; tag `prompt-v3.2`):
+
+```bash
+python3 run_eval.py --world world_v2.json --tag eval-v3.2
+python3 run_eval.py --world world_v2.json --tests commands_eval_v2_new.txt --tag eval-v3.2-new
+python3 run_eval.py --world world_v2.json --allocator --tag eval-v3.2-alloc
+python3 run_eval.py --world world_v2.json --tests commands_eval_v2_new.txt --allocator --tag eval-v3.2-alloc-new
+```
+
 ## Not done yet
 
 - Flight subset for RQ4: about 10 correct missions from eval-v2 (two or three drones at once, each inspection
   pattern, a route past the helipad area, a "then" mission).
 - Spoken versions of the requests (RQ1) and runs with 2 and 4 drones (RQ4).
+- A second layout where allocation is harder (optional, to be decided).
 - Sequences where one request changes the state for the next (the current dynamic tests set the state per request).

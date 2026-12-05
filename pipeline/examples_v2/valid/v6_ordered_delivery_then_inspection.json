@@ -1,0 +1,60 @@
+{
+  "_note": "prompt v3.2 example 1 (request in no test set)",
+  "mission_id": "example-1",
+  "reasoning": "cf231 can carry and is nearest to depot_b; cf235 is the nearest camera drone to the solar roof and starts after the drop-off.",
+  "tasks": [
+    {
+      "id": "t1",
+      "uas": "cf231",
+      "action": "takeoff"
+    },
+    {
+      "id": "t2",
+      "uas": "cf231",
+      "action": "goto",
+      "target": "depot_b"
+    },
+    {
+      "id": "t3",
+      "uas": "cf231",
+      "action": "pickup",
+      "parcel": "p2"
+    },
+    {
+      "id": "t4",
+      "uas": "cf231",
+      "action": "goto",
+      "target": "depot_a"
+    },
+    {
+      "id": "t5",
+      "uas": "cf231",
+      "action": "dropoff",
+      "parcel": "p2"
+    },
+    {
+      "id": "t6",
+      "uas": "cf231",
+      "action": "land"
+    },
+    {
+      "id": "t7",
+      "uas": "cf235",
+      "action": "takeoff",
+      "after": [
+        "t5"
+      ]
+    },
+    {
+      "id": "t8",
+      "uas": "cf235",
+      "action": "inspect",
+      "target": "solar_roof"
+    },
+    {
+      "id": "t9",
+      "uas": "cf235",
+      "action": "land"
+    }
+  ]
+}

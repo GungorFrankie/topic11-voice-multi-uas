@@ -221,6 +221,14 @@ def _example_file(name):
     return {k: v for k, v in m.items() if not k.startswith("_")}
 
 
+# v3.2 (5 Dec 2026): examples whose requests and jobs appear in no test set (in v3/v3.1 they matched test requests,
+# and the model copied a refusal example although the helipad was open); the refusal does not depend on the state
+EXAMPLES_V32 = [
+    ("Take the medicine to depot A. After it has arrived, inspect the solar panels.", "v6_ordered_delivery_then_inspection.json"),
+    ("At the same time, bring the antibiotics to the lab and inspect the antenna mast.", "v7_parallel_delivery_and_inspection.json"),
+    ("Take the test kits to the library.", "v8_refusal_unknown_place.json"),
+]
+
 EXAMPLES_V3 = [
     ("Check the water tank.", "v2_inspection.json"),
     ("Bring the medicine to the hospital and inspect the antenna mast.", "v3_delivery_and_inspection.json"),
@@ -229,16 +237,21 @@ EXAMPLES_V3 = [
 
 
 def default_prompt(world):
-    # v3.1 (5 Dec 2026, after eval-v2): place labels and "reasoning always required"; the exact v3 prompt of
-    # eval-v2 is in the git history at commit 482eb0a
-    return "v3.1" if world.get("version") == 2 else "v2"
+    # v3.1 (after eval-v2): place labels and "reasoning always required" (exact v3 of eval-v2: commit 482eb0a);
+    # v3.2 (after eval-v2.1): examples that appear in no test set
+    return "v3.2" if world.get("version") == 2 else "v2"
+
+
+def example_requests(version):
+    """Requests used as examples in a prompt version (to keep them out of every test set)."""
+    return [r for r, _ in (EXAMPLES_V32 if version == "v3.2" else EXAMPLES_V3 if version.startswith("v3") else [])]
 
 
 def build_messages(request, world, version="v2"):
-    if version in ("v3", "v3.1"):
+    if version in ("v3", "v3.1", "v3.2"):
         system = "\n\n".join([ROLE_V3, RULES_V3, ALLOCATION_V3])
         parts = [f"EXAMPLE {i}\nRequest: {req}\nAnswer: {json.dumps(_example_file(f))}"
-                 for i, (req, f) in enumerate(EXAMPLES_V3, 1)]
+                 for i, (req, f) in enumerate(EXAMPLES_V32 if version == "v3.2" else EXAMPLES_V3, 1)]
         examples = "\n\n".join(parts) + "\n(The examples only show the format; plan the new request from the current state.)"
         user = world_state_text_v2(world) + "\n\n" + examples + "\n\nREQUEST\n" + request
         return [{"role": "system", "content": system}, {"role": "user", "content": user}]
@@ -302,7 +315,7 @@ def run_one(request, args, world, schema):
     (llm_dir / f"{stamp}_prompt.txt").write_text(messages[0]["content"] + "\n\n=====\n\n" + messages[1]["content"])
 
     total = {"wall_s": 0.0, "load_s": 0.0, "answer_tokens": 0, "generate_s": 0.0}
-    rounds_log, walls, mission, errors, first_errors = [], [], None, None, None
+    rounds_log, walls, mission, errors, first_errors, notes = [], [], None, None, None, []
     for rnd in range(args.correct + 1):                       # round 0 = first answer, then corrections
         answer, thinking, timing = ask_llm(messages, args.model, schema, not args.no_format, args.think,
                                            args.temperature, args.seed, args.ctx)
@@ -313,6 +326,12 @@ def run_one(request, args, world, schema):
         try:
             mission = extract_json(answer)
             mission["mission_id"] = mission.get("mission_id") or stamp
+            if getattr(args, "allocator", False):             # RQ3: code chooses the drones
+                from allocator import allocate
+                mission, note = allocate(mission, world, request)
+                notes.append(note)
+                (llm_dir / f"{stamp}_answer{rnd}_alloc.json").write_text(json.dumps(mission))
+                answer = json.dumps(mission)                  # the model sees its mission with the code's drones
             errors = validate(mission, world)
         except (ValueError, json.JSONDecodeError) as e:
             mission, errors = None, [{"rule": "S0", "task": "", "message": f"the answer is not a JSON object ({e})."}]
@@ -349,7 +368,8 @@ def run_one(request, args, world, schema):
               "errors_per_round": " > ".join(rounds_log), "first_valid": not first_errors,
               "outcome": outcome, "parsed": mission is not None, "schema_ok": True,
               "executable": bool(mission.get("tasks")), "n_tasks": len(mission.get("tasks", [])),
-              "problems": " | ".join(e["message"] for e in (errors or [])), "file": f"missions/{stamp}.json"}
+              "problems": " | ".join(e["message"] for e in (errors or [])), "file": f"missions/{stamp}.json",
+              "allocator": " / ".join(notes) if notes else ""}
     return result, mission
 
 
@@ -385,8 +405,9 @@ def main():
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--ctx", type=int, default=4096, help="context window in tokens; smaller uses less GPU memory (prompt is ~1,250)")
     ap.add_argument("--show-prompt", action="store_true")
-    ap.add_argument("--prompt", choices=["v1", "v2", "v3.1"], help="prompt version (v1 = first run on 15 Nov; "
-                    "default: v2 for world v1, v3.1 for world v2)")
+    ap.add_argument("--allocator", action="store_true", help="world v2: code chooses the drones (RQ3), the LLM the jobs")
+    ap.add_argument("--prompt", choices=["v1", "v2", "v3.1", "v3.2"], help="prompt version (v1 = first run on 15 Nov; "
+                    "default: v2 for world v1, v3.2 for world v2)")
     ap.add_argument("--tag", help="label for this run in the log, e.g. v2-qwen3-4b (default: the prompt version)")
     ap.add_argument("--fly", action="store_true", help="fly the mission if it is executable")
     ap.add_argument("--correct", type=int, default=0, help="Task 4: max. correction rounds with validator feedback (0 = off)")
@@ -398,7 +419,7 @@ def main():
     schema = load_schema(world)
     args.prompt = args.prompt or default_prompt(world)
     if args.prompt.startswith("v3") != (world.get("version") == 2):
-        ap.error("prompt v3.1 belongs to world v2, prompts v1/v2 to world v1")
+        ap.error("prompts v3.x belong to world v2, prompts v1/v2 to world v1")
 
     if args.show_prompt:
         for m in build_messages(args.request or "<request>", world, args.prompt):
