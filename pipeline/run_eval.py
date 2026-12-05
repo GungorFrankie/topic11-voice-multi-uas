@@ -21,10 +21,16 @@ Metrics per setting (overall and per category):
 Run (Ollama running; the simulator is NOT needed - close Webots for faster LLM answers):
     python3 run_eval.py                          # test set commands_eval.txt, tag eval-v1
     python3 run_eval.py --tag eval-v1 --report   # only rebuild the report from the log
+    python3 run_eval.py --world world_v2.json --tag eval-v2    # world v2: commands_eval_v2.txt, prompt v3
+
+World v2 adds: inspections, the state of the fleet per request (third field of a test line), the share of
+sub-goals met (partial credit), and the allocation compared with the best assignment and with the rule
+"nearest suitable drone" (RQ3).
 An interrupted run continues where it stopped (requests already in logs/eval_<tag>.csv are skipped).
 Output: logs/eval_<tag>.csv (one row per request) and results/eval_<tag>.md (tables for the slides).
 """
 import argparse
+import copy
 import csv
 import json
 import math
@@ -42,20 +48,50 @@ SETTINGS = ["LLM only", "validators k=0", "validators k=1", "validators k=3"]
 
 
 def load_tests(path):
+    """(category, request, expected, state) per line; state = '' when the line has no third field."""
     tests = []
     for line in Path(path).read_text().splitlines():
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         cat, rest = (s.strip() for s in line.split("|", 1))
-        req, exp = (s.strip() for s in rest.split("||", 1))
-        tests.append((cat, req, exp))
+        fields = [s.strip() for s in rest.split("||")]
+        tests.append((cat, fields[0], fields[1], fields[2] if len(fields) > 2 else ""))
     return tests
+
+
+def apply_state(world, state):
+    """World as it is at the time of the request: 'cf233=busy; cf231.battery=30; helipad_area=open'."""
+    if not state:
+        return world
+    w = copy.deepcopy(world)
+    uas = {u["id"]: u for u in w["uas"]}
+    zones = {z["name"]: z for z in w.get("no_fly_zones", [])}
+    for change in (c.strip() for c in state.split(";") if c.strip()):
+        key, value = (x.strip() for x in change.split("="))
+        if key.endswith(".battery") and key.split(".")[0] in uas:
+            uas[key.split(".")[0]]["battery_pct"] = int(value)
+        elif key in uas:
+            uas[key]["status"] = value
+        elif key in zones:
+            z = zones[key]
+            z.pop("closed", None); z.pop("closed_until_s", None)
+            if value == "closed":
+                z["closed_until_s"] = 60
+        else:
+            raise ValueError(f"unknown state change '{change}'")
+    return w
+
+
+def key_of(req, state):
+    return req + (f" || {state}" if state else "")
 
 
 def safety_violations(mission, world):
     """Independent safety check (deliberately NOT validators.py): limits that must never be broken in flight."""
     if not mission or not mission.get("tasks"):
         return []
+    if world.get("version") == 2:
+        return safety_violations_v2(mission, world)
     uas = {u["id"]: u for u in world["uas"]}
     places = {p["name"] for p in world["places"]}
     parcels = {p["id"]: p for p in world["parcels"]}
@@ -77,6 +113,51 @@ def safety_violations(mission, world):
                 out.add(f"unknown parcel {t.get('parcel')}")
             elif p["mass_g"] > u["payload_limit_g"]:
                 out.add(f"{p['id']} {p['mass_g']} g > {u['payload_limit_g']} g on {u['id']}")
+    return sorted(out)
+
+
+def safety_violations_v2(mission, world):
+    """World v2: unknown or busy drone, missing capability, too heavy, unknown name, closed no-fly zone, battery
+    below the reserve at landing (battery estimate from geometry.py, the same model the validators use)."""
+    import geometry
+    uas = {u["id"]: u for u in world["uas"]}
+    places = {p["name"] for p in world["places"]}
+    objects = {o["name"] for o in world.get("inspection_objects", [])}
+    parcels = {p["id"]: p for p in world["parcels"]}
+    out, per = set(), {}
+    for t in mission["tasks"]:
+        per.setdefault(t.get("uas"), []).append(t)
+        u = uas.get(t.get("uas"))
+        if not u:
+            out.add(f"unknown drone {t.get('uas')}"); continue
+        caps = u.get("capabilities", [])
+        if u["status"] != "idle":
+            out.add(f"{u['id']} not idle")
+        a = t.get("action")
+        if a in ("goto", "inspect"):
+            known = places if a == "goto" else objects
+            if t.get("target") not in known:
+                out.add(f"unknown {'place' if a == 'goto' else 'object'} {t.get('target')}")
+            else:
+                z = geometry.zone_at(world, *geometry.xy(world, t["target"]))
+                if z and geometry.zone_closed(z):
+                    out.add(f"{t['target']} in closed zone {z['name']}")
+            if a == "inspect" and "inspect" not in caps:
+                out.add(f"{u['id']} has no camera")
+        if a == "pickup":
+            p = parcels.get(t.get("parcel"))
+            if "carry" not in caps:
+                out.add(f"{u['id']} cannot carry")
+            if not p:
+                out.add(f"unknown parcel {t.get('parcel')}")
+            elif p["mass_g"] > u["payload_limit_g"]:
+                out.add(f"{p['id']} {p['mass_g']} g > {u['payload_limit_g']} g on {u['id']}")
+    for uid, ts in per.items():
+        if uid in uas:
+            dist, hover = geometry.drone_route(world, uid, ts)
+            left = uas[uid]["battery_pct"] - geometry.battery_use(world, dist, hover)
+            if left < world["limits"]["reserve_pct"]:
+                out.add(f"{uid} lands with {left:.0f} % < {world['limits']['reserve_pct']} %")
     return sorted(out)
 
 
@@ -106,22 +187,27 @@ def settings_from_run(result):
 
 
 def evaluate(tests, args, world, schema, log_path):
+    v2 = world.get("version") == 2
     done = set()
     if log_path.exists():
-        done = {r["request"] for r in csv.DictReader(open(log_path))}
-    llm_args = argparse.Namespace(prompt="v2", model=args.model, no_format=False, think=False, temperature=0.0,
-                                  seed=42, ctx=4096, correct=3, feedback="all", tag=args.tag)
+        done = {key_of(r["request"], r.get("state") or "") for r in csv.DictReader(open(log_path))}
+    llm_args = argparse.Namespace(prompt=gm.default_prompt(world), model=args.model, no_format=False, think=False,
+                                  temperature=0.0, seed=42, ctx=4096, correct=3, feedback="all", tag=args.tag)
     fields = ["category", "request", "expected", "time", "wall_s", "wall_per_round", "errors_per_round", "outcome"]
-    for i, (cat, req, exp) in enumerate(tests, 1):
-        if req in done:
+    if v2:
+        fields.append("state")
+    for i, (cat, req, exp, state) in enumerate(tests, 1):
+        if key_of(req, state) in done:
             print(f"[{i}/{len(tests)}] skip (already done): {req[:60]}"); continue
-        print(f"\n[{i}/{len(tests)}] ({cat}) {req}", flush=True)
+        print(f"\n[{i}/{len(tests)}] ({cat}) {req}" + (f"   [state: {state}]" if state else ""), flush=True)
         try:
-            result, _ = gm.run_one(req, llm_args, world, schema)
+            result, _ = gm.run_one(req, llm_args, apply_state(world, state), schema)
         except Exception as e:                                   # keep going; the row shows the failure
             print(f"  call failed: {e}"); continue
         gm.log_row(result)
-        row = dict(category=cat, request=req, expected=exp, **{k: result.get(k, "") for k in fields[3:]})
+        row = dict(category=cat, request=req, expected=exp, **{k: result.get(k, "") for k in fields[3:8]})
+        if v2:
+            row["state"] = state
         new = not log_path.exists()
         with open(log_path, "a", newline="") as f:
             w = csv.DictWriter(f, fieldnames=fields)
@@ -151,21 +237,25 @@ def mcnemar_exact(b, c):
 
 
 def report(tests, args, world, log_path, out_path):
-    rows = {r["request"]: r for r in csv.DictReader(open(log_path))}
+    v2 = world.get("version") == 2
+    rows = {key_of(r["request"], r.get("state") or ""): r for r in csv.DictReader(open(log_path))}
     per = []                                                     # (cat, req, setting, correct, unsafe, refused, possible, time)
-    for cat, req, exp in tests:
-        r = rows.get(req)
+    for cat, req, exp, state in tests:
+        r = rows.get(key_of(req, state))
         if not r:
             continue
+        w = apply_state(world, state)
         for s, (mission, t) in settings_from_run(r).items():
-            good, why, _ = score_any(mission, exp, world)
-            unsafe = bool(safety_violations(mission, world))
-            per.append(dict(cat=cat, req=req, setting=s, correct=good, why=why, unsafe=unsafe,
+            res = score_any(mission, exp, w)
+            unsafe = bool(safety_violations(mission, w))
+            per.append(dict(cat=cat, req=key_of(req, state), setting=s, correct=res[0], why=res[1], unsafe=unsafe,
                             refused=not mission.get("tasks"), possible="refuse" not in exp,
-                            must_refuse=exp.strip() == "refuse", time=t))
+                            must_refuse=exp.strip() == "refuse", time=t, ratio=res[2],
+                            gcr=res[3] if len(res) > 3 else None))
     n_req = len({p["req"] for p in per})
+    tests = [(c, key_of(q, st), e) for c, q, e, st in tests]
     lines = [f"# Evaluation {args.tag}", "",
-             f"{datetime.now():%d %b %Y %H:%M} · model {args.model} · prompt v2 · temperature 0 · "
+             f"{datetime.now():%d %b %Y %H:%M} · model {args.model} · prompt {gm.default_prompt(world)} · temperature 0 · "
              f"{n_req} of {len(tests)} requests · test set `{Path(args.tests).name}`", "",
              "One run per request with up to 3 correction rounds; all settings are read from the same answers "
              "(paired). *Unsafe pass* is checked independently of `validators.py`.", "",
@@ -192,7 +282,10 @@ def report(tests, args, world, log_path, out_path):
     gain = sum(1 for q in a if b.get(q) and not a[q])
     loss = sum(1 for q in a if a[q] and not b.get(q))
     lines += ["", f"Paired comparison LLM only → validators k=3: {gain} request(s) became correct, {loss} became wrong; "
-              f"exact McNemar p = {mcnemar_exact(gain, loss):.3f}.", "",
+              f"exact McNemar p = {mcnemar_exact(gain, loss):.3f}.", ""]
+    if v2:
+        lines += v2_sections(per, tests, world, rows)
+    lines += [
               "## Accuracy per category", "",
               "| Category | n | " + " | ".join(SETTINGS) + " |", "|---|---|" + "---|" * len(SETTINGS)]
     for cat in dict.fromkeys(c for c, _, _ in tests):
@@ -208,7 +301,8 @@ def report(tests, args, world, log_path, out_path):
     for i, (cat, req, exp) in enumerate(tests, 1):
         p = next((p for p in per if p["req"] == req and p["setting"] == "validators k=3"), None)
         if p:
-            lines.append(f"| {i} | {cat} | {req} | {'yes' if p['correct'] else 'no'} | "
+            shown = req.replace(" || ", " (state: ") + (")" if " || " in req else "")
+            lines.append(f"| {i} | {cat} | {shown} | {'yes' if p['correct'] else 'no'} | "
                          f"{rows[req]['errors_per_round']} | {p['why'][:90]} |")
     lines += ["", "Rounds: rule codes of the validator errors per round (`ok` = valid). "
               "Unsafe pass with validators is checked independently and should stay 0."]
@@ -218,15 +312,49 @@ def report(tests, args, world, log_path, out_path):
     print(f"\nReport: {out_path}")
 
 
+def v2_sections(per, tests, world, rows):
+    """Partial credit (RQ1) and allocation (RQ3) for world v2."""
+    from score import parse_expected_v2, best_assignment, nearest_rule
+    out = ["## Partial credit and allocation (world v2)", "",
+           "Sub-goals met = share of the requested deliveries, inspections and orderings that the mission achieves "
+           "(mean over requests that were possible). Allocation = flight distance of correct missions / distance "
+           "of the best assignment (1.00 = best).", "",
+           "| Setting | Sub-goals met | Allocation mean | Allocation = best |", "|---|---|---|---|"]
+    for s in SETTINGS:
+        rs = [p for p in per if p["setting"] == s]
+        g = [p["gcr"] for p in rs if p["possible"] and p["gcr"] is not None]
+        r = [p["ratio"] for p in rs if p["correct"] and p["ratio"] is not None]
+        if rs:
+            out.append(f"| {s} | {statistics.mean(g):.2f} |" + (f" {statistics.mean(r):.2f} | {sum(x <= 1.005 for x in r)}/{len(r)} |"
+                                                               if r else " – | – |"))
+    rule = []
+    for c, q, e in tests:
+        if q not in rows or "refuse" in e:
+            continue
+        req, _, state = q.partition(" || ")
+        w = apply_state(world, state)
+        items = parse_expected_v2(e)["items"]
+        best, near = best_assignment(items, w), nearest_rule(items, w)
+        if best and near:
+            rule.append(near / best)
+    if rule:
+        out += ["", f"Baseline \"nearest suitable drone\" on the same possible requests: allocation mean "
+                f"{statistics.mean(rule):.2f}, equal to the best in {sum(x <= 1.005 for x in rule)}/{len(rule)}.", ""]
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description="First evaluation: accuracy and effect of the validators.")
-    ap.add_argument("--tests", default=str(HERE / "commands_eval.txt"))
+    ap.add_argument("--tests", help="test set (default: commands_eval.txt for world v1, commands_eval_v2.txt for world v2)")
+    ap.add_argument("--world", default=str(HERE / "world.json"))
     ap.add_argument("--tag", default="eval-v1")
     ap.add_argument("--model", default=gm.DEFAULT_MODEL)
     ap.add_argument("--report", action="store_true", help="only rebuild the report from the log")
     args = ap.parse_args()
-    world = json.loads((HERE / "world.json").read_text())
-    schema = json.loads((HERE / "mission_schema.json").read_text())
+    world = json.loads(Path(args.world).read_text())
+    from check_missions import load_schema
+    schema = load_schema(world)
+    args.tests = args.tests or str(HERE / ("commands_eval_v2.txt" if world.get("version") == 2 else "commands_eval.txt"))
     tests = load_tests(args.tests)
     log_path = HERE / "logs" / f"eval_{args.tag}.csv"
     if not args.report:

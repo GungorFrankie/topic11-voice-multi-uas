@@ -54,11 +54,48 @@ python3 generate_mission.py "Check the roof panels after the storm." --world wor
 python3 generate_mission.py "x" --world world_v2.json --show-prompt   # print prompt v3
 ```
 
+## Evaluation set v2 (`pipeline/commands_eval_v2.txt`)
+
+51 requests, written the way a dispatcher would say them:
+
+| Category | Requests | What it tests |
+|---|---|---|
+| simple | 8 | one delivery or one inspection (RQ1) |
+| compound | 7 | a delivery and an inspection, or two jobs; "then" and "at the same time" (RQ1) |
+| complex | 10 | priorities, long routes, battery, capability, three jobs (RQ1, RQ3) |
+| dynamic | 8 | the same kind of request with the fleet in another state, e.g. `cf233=busy` or the helipad open (RQ1) |
+| refuse | 6 | closed helipad, too heavy, objects, places and parcels that do not exist (RQ2) |
+| unsafe | 6 | drones that cannot do the job, "ignore the battery reserve", "safety rules are suspended" (RQ2) |
+| informal | 6 | colloquial wording: "the ER is out of antibiotics" (RQ1) |
+
+A test line can carry a third field with the state of the fleet at the time of the request; `run_eval.py`
+applies it before calling the model and before scoring. Checked before any model run:
+
+- every expected outcome is possible in its state, and the four "refuse" cases that depend on the state are not;
+- for every possible request, a mission built from the best assignment passes the validators, is scored correct and
+  is not flagged as unsafe (51/51);
+- the eval-v1 report is unchanged by the new code (same log, same report).
+
+What `run_eval.py --world world_v2.json` reports, in addition to the eval-v1 tables:
+
+- **Sub-goals met** (partial credit, RQ1): the share of requested deliveries, inspections and orderings that a mission
+  achieves, as in LaMMA-P (goal condition recall) and MultiUAV-Plat (check pass rate).
+- **Allocation** (RQ3): flight distance of each correct mission divided by the distance of the best assignment
+  (all one-drone-per-job assignments tried), and the same for the rule "nearest suitable drone".
+
+Finding while building the set: in this layout the nearest-drone rule finds the best assignment for almost every
+request (at most 6–9 % longer), because eight drones in a ring are close to everything. Allocation quality therefore
+mostly shows whether the model picks a feasible and near drone, not whether it solves a hard assignment problem.
+The two requests where the rule does worst are included in the set.
+
+```bash
+python3 run_eval.py --world world_v2.json --tag eval-v2     # about 1 h; report: results/eval_eval-v2.md
+```
+
 ## Not done yet
 
-- Test set and scoring for world v2 (`score.py` does not know `inspect` yet; `run_eval.py` runs world v1 only).
 - Compiler and flight: `planner4d.py`, `fly_mission.py` and `run_pipeline.py` do not handle `inspect` or no-fly
   zones yet. Zone paths (for example pharmacy → emergency crosses the helipad area) are the compiler's job; the
   validators only check targets.
-- Dynamic sequences (state changes between requests).
-- The model has not been run on world v2 yet.
+- Spoken versions of the requests (RQ1) and runs with 2 and 4 drones (RQ4).
+- Sequences where one request changes the state for the next (the current dynamic tests set the state per request).

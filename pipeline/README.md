@@ -17,6 +17,7 @@
 | `world_v2.json`, `mission_schema_v2.json` | world v2 (campus, inspections) and mission language v0.2 with `inspect` | [06](../docs/06_world_v2.md) |
 | `geometry.py` | distances, inspection flights and battery estimate for world v2 | [06](../docs/06_world_v2.md) |
 | `examples_v2/` | valid and broken missions for world v2 | [06](../docs/06_world_v2.md) |
+| `commands_eval_v2.txt` | evaluation set for world v2: 51 requests in 7 categories, with fleet states | [06](../docs/06_world_v2.md) |
 
 Run all commands from this folder. Logs, missions and flight outputs (`logs/`, `missions/`, `flight_*.csv`,
 `events_*.csv`, `*.png`) are not committed. Evaluation reports are written to `results/`.

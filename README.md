@@ -114,6 +114,9 @@ python3 score.py --tag v2-c3
 
 # Evaluation set (25 requests): LLM only vs. validators with 0/1/3 correction rounds; 1-2 h, no simulator
 python3 run_eval.py --tag eval-v1         # report: results/eval_eval-v1.md
+
+# World v2 (campus, inspections): 51 requests, prompt v3; about 1 h
+python3 run_eval.py --world world_v2.json --tag eval-v2
 ```
 
 Restart the simulator before every flight: the flight scripts refuse to fly if the drones are not at their
