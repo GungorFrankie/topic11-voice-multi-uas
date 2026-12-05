@@ -9,5 +9,5 @@ python3 my_mission.py      # simulator must show READY
 ```
 
 All waiting uses the simulation clock (`sim_time` from `/status`), so the script also works when the
-simulation runs slower than real time. Set-up and pitfalls: [../docs/01_setup.md](../docs/01_setup.md).
+simulation runs slower than real time. Setup and pitfalls: [../docs/01_setup.md](../docs/01_setup.md).
 Result: [../figures/task1_three_drones.png](../figures/task1_three_drones.png).

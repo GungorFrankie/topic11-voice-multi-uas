@@ -1,13 +1,21 @@
 # Documentation
 
-1. [Set-up: simulator and local LLM](01_setup.md) (Task 1)
-2. [Mission language](02_mission_language.md) (Task 2)
-3. [Mission generation with a local LLM](03_llm_generation.md) (Task 3)
-4. [Validators and correction loop](04_validators.md) (Task 4)
-5. [First results](05_results.md)
-6. [Task 5: 4D compiler and flight](../task5_compiler/README.md)
-7. [References](references.md)
-8. [Clean (re)install of the simulator](simulator_clean_install.md)
+| Page | Task |
+|---|---|
+| [Simulator interfaces and behaviour](01_setup.md) | 1 |
+| [Mission language](02_mission_language.md) | 2 |
+| [Mission generation with a local LLM](03_llm_generation.md) | 3 |
+| [Validators and correction loop](04_validators.md) | 4 |
+| [Mission compiler with 4D trajectories](../task5_compiler/README.md) | 5 |
+| [Results and evaluation setup](05_results.md) | 7 |
+| [References](references.md) | – |
+| [Clean reinstall and update of the simulator copy](simulator_clean_install.md) | 1 |
+| [Demo guide](demo_guide.html) (open in a browser) | 1–4 |
 
-Study notes and speaker script for the initial presentation are kept as a shared document; export them
-(Export → Markdown or PDF) into `presentations/2026-11-17_initial/` before submission.
+Installation: [SETUP.md](../SETUP.md). Speech input (Task 6) has no page yet.
+
+The demo guide is a snapshot from 16 Nov 2026 for showing Tasks 1–4 live. It still lists Task 5 as in
+progress; for Task 5 use the compiler page above.
+
+Study notes and speaker scripts for the presentations are kept in a shared document. Export them (Markdown or
+PDF) into the matching `presentations/` folder before submission.

@@ -1,4 +1,4 @@
-# Pipeline · Tasks 2–4
+# Pipeline · Tasks 2–4 and evaluation
 
 | File | Purpose | Docs |
 |---|---|---|
@@ -11,6 +11,9 @@
 | `validators.py` | schema and semantic rules with plain-language errors | [04](../docs/04_validators.md) |
 | `score.py` | scores generated missions against expected outcomes | [03](../docs/03_llm_generation.md) |
 | `commands.txt`, `commands_3to6.txt` | test requests with expected outcomes | [03](../docs/03_llm_generation.md) |
+| `run_pipeline.py` | whole chain: request → LLM → validators → 4D compiler → flight, with stage times | [Task 5](../task5_compiler/README.md) |
+| `commands_eval.txt` | evaluation test set: 25 requests in 6 categories with expected outcomes | [05](../docs/05_results.md) |
+| `run_eval.py` | runs the evaluation set once and compares LLM only vs. validators with 0/1/3 correction rounds | [05](../docs/05_results.md) |
 
-Run all commands from this folder. Outputs go to `logs/` and to `flight_*.csv` / `events_*.csv` / `*.png`
-(not committed).
+Run all commands from this folder. Logs, missions and flight outputs (`logs/`, `missions/`, `flight_*.csv`,
+`events_*.csv`, `*.png`) are not committed. Evaluation reports are written to `results/`.

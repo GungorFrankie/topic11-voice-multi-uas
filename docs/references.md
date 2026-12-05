@@ -20,6 +20,7 @@ Zhang, S., Li, Q., Zang, Y., Huang, X., Fu, Y., & Zhu, C. (2026). MultiUAV-Plat:
 
 Zhou, Z., Song, J., Yao, K., Shu, Z., & Ma, L. (2024). ISR-LLM: Iterative self-refined large language model for long-horizon sequential task planning. *IEEE International Conference on Robotics and Automation (ICRA)*.
 
-Software: FEDT-Bigrid-UAS, Crazyflie digital twin and Webots simulator provided by the chair, https://github.com/ShaneCan/FEDT-Bigrid-UAS (commit 0b01ccd).
+Software: FEDT-Bigrid-UAS, Crazyflie digital twin and Webots simulator provided by the chair, https://github.com/ShaneCan/FEDT-Bigrid-UAS (commit 0b01ccd); pinned copy used by the team: https://github.com/GungorFrankie/FEDT-Bigrid-UAS-topic11.
 
-The full literature list (at least 20 scientific references) is maintained for the paper.
+This list has 10 scientific entries so far. The paper needs at least 20 references; entries are added here once
+they have been checked against the original source.

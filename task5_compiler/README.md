@@ -1,67 +1,85 @@
-# Task 5 · Mission compiler with 4D trajectories (design phase)
+# Task 5 · Mission compiler with 4D trajectories
 
-Goal (topic sheet): parse the Mission JSON and translate each UAS's tasks into **collision-free 4D trajectories**
-using [4DPlanning](https://github.com/amathsow/4DPlanning) (Sow et al., AAMAS 2026), then verify them in Webots.
+Goal (topic sheet): parse the Mission JSON, turn each UAS's tasks into collision-free 4D trajectories with
+[4DPlanning](https://github.com/amathsow/4DPlanning) (Sow et al., AAMAS 2026), and verify them in Webots.
 
-Phase A is done: [`pipeline/fly_mission.py`](../pipeline/fly_mission.py) separates drones by altitude layers.
-Phase B (this folder) replaces layers by planned 4D paths.
-
-## 4DPlanning in short
-
-- C++17; needs Boost (`program_options`) and Eigen. Build: `cmake -DCMAKE_BUILD_TYPE=Release . && make`.
-- **Input:** a voxel map (`.3dmap`: size, obstacles, time-limited no-fly zones) and a scenario (`.3dscen`:
-  per agent start cell, goal cell, start time, radius, speed).
-- **Output:** per agent one cell per time step from its start time; a repeated cell means waiting.
-- **Method:** prioritised planning, then large neighbourhood search to repair conflicts.
-
-```bash
-./preflight_plan -m map.3dmap -a scen.3dscen -k N -t T -o out --outputPaths paths.txt \
-                 --roundTrip false --initLNS true --enablePruning true --screen 1
-```
-
-## Planned converter (`planner4d.py`)
-
-1. Write a square voxel map of the hall (proposal: 0.1 m voxels, about 40 × 40 × 15 cells for x, y in [−2, 2] m, z in [0, 1.5] m).
-2. Turn each `goto` leg into a planner agent with a start time from the mission schedule.
-3. Run `preflight_plan`.
-4. Convert cell paths back to metres and seconds (t = (start + i) · Δt, proposal Δt ≈ 0.5 s).
-5. Compress to the waypoints where direction changes or waiting starts.
-6. Check pairwise separation independently of the planner.
-7. Execute with a common start time t0 and timed `navigate` commands.
-
-## Open questions (to agree with the supervisor)
-
-- **Several legs per drone:** the planner plans one start and one goal per agent and keeps an agent at its goal
-  after arrival; a delivery has several legs (start → depot → destination). Options: one agent per leg with
-  separate pickup cells, leg-by-leg planning, or extending the planner to goal chains.
-- Realistic voxel size and time step for the hall.
-- Downwash (air pushed down by a drone above) is not modelled; the planner treats drones as spheres.
-
-## Status 20 Nov 2026: phase B implemented
+We did this in two phases:
+- **Phase A:** [`pipeline/fly_mission.py`](../pipeline/fly_mission.py) separates the drones by altitude layers.
+  It is simple and safe, but it does not scale to eight drones in a 1.5 m high hall.
+- **Phase B (this folder):** replaces the layers with planned 4D paths. First version since 20 Nov 2026.
 
 | File | What it does |
 |---|---|
-| `planner4d.py` | Mission JSON → legs (one planner agent per `goto`) → 4DPlanning → **own separation check** → delay repair → timed waypoints, or REFUSED |
-| `fly_4d.py` | Flies `trajectories.json` in Webots with a common start time; logs real minimum distance and tracking error |
-| `check_paths.py` | Stand-alone separation check for 4DPlanning path files |
-| `cross_test_mission.json` | Two drones whose legs cross at the same time |
+| `planner4d.py` | Mission JSON → one planner agent per `goto` leg → 4DPlanning → own separation check → delay repair → timed waypoints, or REFUSED |
+| `fly_4d.py` | Flies `trajectories.json` in Webots with a common start time on the simulation clock; logs the real minimum distance and the tracking error |
+| `check_paths.py` | Separation check for a 4DPlanning path file, independent of the planner |
+| `cross_test_mission.json` | Test mission: two drones whose legs cross at the same time |
 
-**Finding:** 4DPlanning can report "0 colliding pairs" while its path file still puts two drones in the
-same cube at the same time (minimal example: two crossing agents, start time 0; confirmed by the
-authors' own `simulate_paths`). The compiler therefore treats the planner as a path generator and decides
-safety itself (fail closed).
+## Usage
 
-First results (cross_test_mission, real 4DPlanning): conflict at 0.0 m → 1 repair (1.2 s delay) →
-closest 0.32 m for 0.3 m required, planning time 0.17 s. With 0.5 m required: 2 repairs, 2.4 s delay, closest 0.6 m.
+```bash
+cd task5_compiler
+python3 planner4d.py cross_test_mission.json --planner ~/4DPlanning/preflight_plan --sep 0.4 --plot
+python3 planner4d.py cross_test_mission.json --planner straight     # without 4DPlanning: straight legs
+python3 fly_4d.py plan4d_out/trajectories.json --dry-run            # print the command schedule only
+python3 fly_4d.py plan4d_out/trajectories.json                      # fly (simulator READY, drones at start)
+python3 check_paths.py PATHS_FILE                                   # check a raw 4DPlanning path file
+```
 
-Build notes: `sudo apt install libboost-all-dev libeigen3-dev cmake`; delete the author's `CMakeCache.txt`,
-`CMakeFiles`, `Makefile` and the prebuilt `preflight_plan` before `cmake -DCMAKE_BUILD_TYPE=Release . && make`.
+`pipeline/run_pipeline.py` calls the same functions for the whole chain (default `--sep 0.4`). 4DPlanning
+is built by `scripts/install_4dplanning.sh` (see [SETUP.md](../SETUP.md), step 6).
 
-**First flight in Webots (20 Nov 2026, cross_test_mission, --sep 0.4):** flown as planned, real minimum
-distance 0.71 m (planned 0.60 m), tracking error mean 0.09 m / max 0.41 m, no delay behind the plan;
-51 s of simulated flight took 767 s real time (real-time factor ≈ 0.07, software rendering).
+## How the compiler works
 
-**Second finding:** 4DPlanning writes paths in absolute time (an agent with start time t0 gets t0-1 copies of
-its start cell in front). Read as relative paths, every later leg waited twice (cf233 waited 10.8 s instead of
-3.2 s at the depot). Safety was not affected, because the flight followed exactly the timeline we had
-verified; only time was lost. Fixed in `absolute()`.
+1. **Grid:** the hall x, y ∈ [−2, 2] m, z ∈ [0, 1.5] m in 0.1 m cubes (41 × 41 × 16 cells).
+   At the cruise speed of 0.25 m/s one cube takes one time step, Δt = 0.4 s.
+2. **Legs:** every `goto` becomes one planner agent (one start cell, one goal cell, a start time). Takeoff, pickup,
+   dropoff and landing take 3 s each; `hold` adds its duration. `after` delays a drone until the named tasks are done.
+3. **Planning:** writes a `.3dmap` and a `.3dscen` file, runs
+   `preflight_plan -m … -a … -k N -t 10 --roundTrip 0 --screen 0`, and reads the cell paths back.
+4. **Own separation check:** goes through the full timeline of every drone, including hovering and waiting,
+   and finds all time steps where two drones are closer than `--sep` (default 0.3 m in `planner4d.py`).
+5. **Repair:** delays the leg of the drone that started later by 3 steps (1.2 s) and plans again. After 20
+   repairs without a conflict-free plan, the mission is REFUSED (fail closed).
+6. **Output:** the cell paths are simplified to the waypoints where the direction changes or a wait starts,
+   then converted to metres and seconds in `trajectories.json`.
+
+4DPlanning in short: C++17 (Boost, Eigen). Input is a voxel map and a scenario with start cell, goal cell, start
+time, radius and speed per agent. Output is one cell per time step; a repeated cell means waiting. The method is
+prioritised planning followed by large neighbourhood search to repair conflicts.
+
+## Findings about 4DPlanning
+
+1. **"0 colliding pairs", but a conflict in the path file.** With two crossing agents, both starting at time 0,
+   the planner reported no collisions while its path file put both drones in the same cube at the same time. The
+   authors' own `simulate_paths` confirmed this. The compiler therefore uses the planner only to generate paths
+   and decides itself whether they are safe.
+2. **Paths are in absolute time.** An agent with start time t0 gets t0 − 1 copies of its start cell in front.
+   Read as relative paths, every later leg waited twice: cf233 waited 10.8 s instead of 3.2 s at the depot.
+   Safety was not affected, because the flight followed the timeline we had checked; only time was lost.
+   Fixed in `absolute()`.
+
+## Results (20 Nov 2026)
+
+Planning only, `cross_test_mission.json`, real 4DPlanning:
+
+| Required distance | Repairs | Delay added | Closest distance | Planning time |
+|---|---|---|---|---|
+| 0.3 m | 1 | 1.2 s | 0.32 m (first plan: 0.0 m) | 0.17 s |
+| 0.5 m | 2 | 2.4 s | 0.60 m | – |
+
+Flight in Webots, `cross_test_mission.json`, `--sep 0.4`: flown as planned. The real minimum distance was 0.71 m
+(planned 0.60 m), the tracking error 0.09 m mean / 0.41 m max, and no drone fell behind the plan. 51 s of
+simulated flight took 767 s of real time (real-time factor about 0.07, software rendering under WSL).
+
+A whole-chain run (request → LLM → validators → compiler → flight) is summarised in the main
+[README](../README.md#preliminary-results).
+
+## Limits and open questions
+
+- Drones are treated as spheres; downwash (air pushed down by a drone above) is not modelled.
+- One agent per leg means a drone's legs are planned as separate agents. The compiler joins them into one timeline
+  and checks the joined timeline, but the planner itself does not see the whole route of a drone.
+- The planner's `radius` units are not documented; we pass 1 cube and rely on our own check.
+- Voxel size and time step are our choice for the hall, not taken from the paper; to be discussed with the supervisor.
+- So far only missions with two drones have been flown with the 4D compiler.

@@ -1,156 +1,163 @@
-# Voice-driven Dynamic Multi-UAS Mission Planning with Large Language Models
+# Voice-driven Dynamic Multi-UAS Mission Planning with LLMs
 
-Research Task in Air Transport and Logistics · Topic 11 · TU Dresden, Chair of Air Transport and Logistics  
-Repository: [github.com/GungorFrankie/topic11-voice-multi-uas](https://github.com/GungorFrankie/topic11-voice-multi-uas)
+Research Task in Air Transport and Logistics · Topic 11 · TU Dresden, Chair of Air Transport Technology and Logistics  
 Team: Hüseyin Güngör, İlke Kök, Kshitij Virendra Mahajani · Supervisor: Tianxiong Zhang, M.Sc. · Winter term 2026/27
 
-A framework that turns a spoken delivery request into checked, collision-free flights of several small
-drones (unmanned aircraft systems, UAS). A **local** large language model (LLM) writes the mission;
-**deterministic validators** check it and send errors back for correction; a **planner** turns it into
-flight paths; the drones fly in a **Webots** simulation.
+We are building a pipeline that turns a delivery request into missions for several small drones (UAS) and
+flies them in the chair's Webots simulator. A local LLM writes the mission, rule-based validators check it and
+send errors back for correction, and a mission compiler turns it into time-separated (4D) flight paths.
+Speech input is planned for January 2027.
 
 ```
- spoken request ──► speech-to-text ──► local LLM ──► Mission JSON ──► validators ──► compiler ──► Webots
-   (Task 6)                           (Task 3)       (Task 2)        (Task 4)       (Task 5)    (Task 1)
-                                         ▲                               │
-                                         └──── error feedback, max. n rounds, else refusal
-                                                       Task 7: evaluation of the whole chain
+ spoken request ─► speech-to-text ─► local LLM ─► Mission JSON ─► validators ─► 4D compiler ─► Webots
+   (Task 6,                          (Task 3)      (Task 2)        (Task 4)      (Task 5)      (Task 1)
+    planned)                            ▲                              │
+                                        └── error feedback, up to 3 rounds, otherwise refused
+                                                     Task 7: evaluation of the whole chain
 ```
 
-## Research question
+## Status (5 December 2026)
 
-> Can a local LLM turn spoken requests into safe, executable missions for several UAS, and how much do
-> external validators with automatic correction improve this?
+| Task (topic sheet) | Status | Where |
+|---|---|---|
+| 1 Simulation setup | Done: eight Crazyflies in Webots, first three-drone flight | [`task1_simulation/`](task1_simulation/), [docs/01_setup.md](docs/01_setup.md) |
+| 2 Mission language | Done (schema v0.1): six actions, `after` ordering, refusal; 21 example missions | [docs/02_mission_language.md](docs/02_mission_language.md) |
+| 3 Local LLM | Done: `qwen3:4b` via Ollama, two prompt versions, first test on 8 requests | [docs/03_llm_generation.md](docs/03_llm_generation.md) |
+| 4 Validators and correction | Done: 10 rule groups, correction loop, fail closed | [docs/04_validators.md](docs/04_validators.md) |
+| 5 Mission compiler (4D) | First version: 4DPlanning + own separation check and delay repair; two flights in Webots | [`task5_compiler/`](task5_compiler/README.md) |
+| 6 Speech-to-text | Not started (planned for January 2027) | – |
+| 7 Evaluation | Started: 25-request test set and `run_eval.py` (accuracy, unsafe passes, with/without validators); not run yet. UAS counts, execution success, allocation quality and latency are not covered yet | [docs/05_results.md](docs/05_results.md) |
 
-| | Sub-question | Metric (topic sheet) |
+### Deliverables
+
+| Deliverable (topic sheet) | Status |
+|---|---|
+| Code repository | This repository |
+| Demo video of the whole pipeline | Not yet in the repository |
+| Research paper (10–12 pages, ≥ 20 references, PDF in OPAL) | Not started; [docs/references.md](docs/references.md) has 10 entries so far |
+| Initial presentation | [`presentations/2026-11-17_initial/`](presentations/) |
+| Mid-term presentation (8 Dec 2026) | In preparation |
+| Final presentation (5 Feb 2027) | Open |
+
+## Research questions (draft from the initial presentation)
+
+Main question: can a local LLM turn spoken requests into safe, executable missions for several UAS, and how
+much do external validators with automatic correction help?
+
+| | Sub-question | Main metric |
 |---|---|---|
 | RQ1 | How often is the generated mission correct? | Mission generation accuracy |
-| RQ2 | How much do validator feedback and correction raise success? | Execution success rate |
-| RQ3 | How good is the choice of drone and task order compared with a baseline? | Task allocation quality |
-| RQ4 | How do success and latency change with the number of UAS? | End-to-end latency |
+| RQ2 | How much do validator feedback and correction improve this? | Accuracy and unsafe missions passed, with vs. without validators |
+| RQ3 | How good are drone choice and task order compared with a baseline? | Task allocation quality |
+| RQ4 | How do success and latency change with the number of UAS? | Execution success rate, end-to-end latency |
 
-## Status (20 November 2026)
+The questions and metrics are being refined with the supervisor for the mid-term presentation.
 
-| Task | Content | Status | Where |
-|---|---|---|---|
-| 1 | Simulation set-up, first multi-drone flight | Done | [`task1_simulation/`](task1_simulation/), [docs/01_setup.md](docs/01_setup.md) |
-| 2 | Mission language (JSON + JSON Schema), example missions, executor | Done (v0.1) | [`pipeline/`](pipeline/), [docs/02_mission_language.md](docs/02_mission_language.md) |
-| 3 | Local LLM (Qwen via Ollama) generates missions | Done, first evaluation | [docs/03_llm_generation.md](docs/03_llm_generation.md) |
-| 4 | Validators and correction loop | Done, first evaluation | [docs/04_validators.md](docs/04_validators.md) |
-| 5 | Mission compiler with 4D trajectories (4DPlanning), own separation check, flight in Webots | First version, flown 20 Nov | [`task5_compiler/`](task5_compiler/) |
-| 6 | Speech-to-text | Planned (January 2027) | – |
-| 7 | Evaluation across tasks and UAS counts | Planned (January 2027) | [docs/05_results.md](docs/05_results.md) (first numbers) |
+## Preliminary results
 
-### First results
+All numbers come from small tests with one model (`qwen3:4b`) on one laptop GPU (GTX 1650 Ti, 4 GB) and one
+test world. They show that the pipeline works; they are not yet statistically meaningful.
 
-**Tasks 3–4** (8-request test set, qwen3:4b, laptop GPU): correct missions rose from **3/8** (first prompt) to
-**4/8** (improved prompt) to **6/8** with validators and up to three correction rounds; **no unsafe mission**
-passed the validators. Details and limits: [docs/05_results.md](docs/05_results.md).
+- **Tasks 3–4 (8 requests, 15 Nov 2026):** correct missions went from 3/8 (prompt v1) to 4/8 (prompt v2) to 6/8
+  (prompt v2 with validators and up to 3 correction rounds). With validators, no unsafe mission was accepted
+  (without: 3 and 2). The correction rounds raised the mean time per request from 37 s to 93 s.
+  Details: [docs/05_results.md](docs/05_results.md).
+- **Task 5 (20 Nov 2026, Webots):**
 
-**Task 5** (20 Nov 2026, Webots, 4DPlanning):
+  | Run | Planned closest distance | Flown closest distance | Behind schedule | Tracking error mean / max |
+  |---|---|---|---|---|
+  | Two drones crossing at the same time (0.4 m required) | 0.60 m | 0.71 m | 0.00 s | 0.09 m / 0.41 m |
+  | Whole chain: request → LLM → validators → compiler → flight | 1.00 m | 1.00 m | 0.00 s | 0.11 m / 0.42 m |
 
-| Run | Planned closest distance | Real closest distance | Behind schedule | Tracking error (mean / max) |
-|---|---|---|---|---|
-| Two drones crossing at the same time (0.4 m required) | 0.60 m | **0.71 m** | 0.00 s | 0.09 m / 0.41 m |
-| Whole chain: request → LLM → validators → compiler → flight | 1.00 m | **1.00 m** | 0.00 s | 0.11 m / 0.42 m |
+- **Latency:** request to flyable plan took 112–143 s in the whole-chain runs. Almost all of it is the LLM. The
+  compiler took under 0.3 s. The model ran about 82 % on the GPU and 18 % on the CPU, and Webots ran at the same time.
+- **4DPlanning:** we found two problems in the planner's output, described with minimal examples in
+  [task5_compiler/README.md](task5_compiler/README.md):
+  - It can report "0 colliding pairs" while two drones share a cell, so the compiler checks separation itself.
+  - It writes paths in absolute time; read as relative paths, later legs wait twice.
 
-End-to-end latency (request → flyable plan): **112–143 s**, of which the 4D compiler takes **< 0.3 s**; the LLM
-dominates (GTX 1650 Ti, 4 GB; the model ran 82 % on the GPU while Webots used the CPU).
+Limits: 8 test requests, a single model, simplified Webots motion (not the real firmware), a dummy battery
+value from the simulator, and no speech input yet.
 
-**Two findings about 4DPlanning** (minimal examples in [task5_compiler/README.md](task5_compiler/README.md)):
-1. The planner can report "0 colliding pairs" while its path file still puts two drones in the same cell at the
-   same time. The compiler therefore checks separation itself and repairs conflicts by delaying a leg.
-2. Paths are written in absolute time (an agent with start time t₀ is padded with copies of its start cell).
-   Read as relative paths, later legs wait twice; corrected in the compiler.
+## Setup
 
-## Repository structure
+Full guide from a fresh Windows (WSL2) or Ubuntu computer: **[SETUP.md](SETUP.md)**. It covers Docker, the
+simulator, Ollama, 4DPlanning and the Python packages. `bash scripts/check_setup.sh` shows what is still
+missing. The scripts and the test stand-ins in [`tests/mocks/`](tests/mocks/) also run without simulator or GPU.
 
-```
-topic11-voice-multi-uas/
-├── README.md                  this file
-├── SETUP.md                   step-by-step installation guide
-├── requirements.txt           Python packages for the host
-├── task1_simulation/          Task 1: first multi-drone flight script
-├── pipeline/                  Tasks 2–4: mission language, LLM generation, validators, executor, scoring
-│   ├── mission_schema.json    the mission language (JSON Schema, draft 2020-12)
-│   ├── world.json             world model: drones, places, parcels, limits (test values)
-│   ├── examples/              valid missions, form errors, meaning errors
-│   ├── check_missions.py      checks the examples against the schema
-│   ├── validators.py          schema + semantic rules with plain-language error messages
-│   ├── generate_mission.py    request → prompt → local LLM → mission (+ correction loop, logging)
-│   ├── fly_mission.py         executes a mission in the simulator (simple compiler, altitude layers)
-│   ├── score.py               scores generated missions against the expected outcome
-│   ├── run_pipeline.py        the whole chain in one command (request → flight), with stage times
-│   └── commands*.txt          test requests with expected outcomes
-├── task5_compiler/            Task 5: 4D compiler (4DPlanning + own separation check), flight script, path checker
-├── scripts/                   check_setup.sh (what is missing?), install_4dplanning.sh (builds the planner)
-├── tests/mocks/               stand-ins for the simulator and Ollama, for testing without hardware
-├── docs/                      documentation per task, results, references
-├── figures/                   plots and screenshots from own runs
-└── presentations/             slides (initial presentation 17 Nov 2026)
-```
+## Usage
 
-## Getting started
-
-**New here? Follow [SETUP.md](SETUP.md)**: a step-by-step guide from a fresh Windows or Ubuntu computer to the
-first flight, with a check after every step. `bash scripts/check_setup.sh` tells you at any time what is still missing.
-
-## Quick start (once everything is installed)
-
-Requirements: Windows 11 with WSL2 (Ubuntu 24.04) or Linux, Docker Engine with Compose v2, Python 3.10+,
-an NVIDIA GPU for the LLM (4 GB is enough for qwen3:4b), and for Task 5 a local build of
-[4DPlanning](https://github.com/amathsow/4DPlanning) (see [task5_compiler/README.md](task5_compiler/README.md)). Full instructions: [docs/01_setup.md](docs/01_setup.md).
+Run from `pipeline/`:
 
 ```bash
-# 1  Python packages
-pip install -r requirements.txt        # or: sudo apt install python3-requests python3-jsonschema python3-matplotlib
+# Offline checks (no simulator, no LLM)
+python3 check_missions.py                 # example missions against the schema
+python3 validators.py --examples          # example missions against the validators
 
-# 2  Offline checks (no simulator, no LLM needed)
-cd pipeline
-python3 check_missions.py              # schema: all examples behave as expected
-python3 validators.py --examples       # validators: all examples behave as expected
-
-# 3  Fly a hand-written mission (simulator running and READY)
+# Fly a hand-written mission (simulator running)
 python3 fly_mission.py examples/valid/v2_two_deliveries_then.json
 
-# 4  Let the local LLM write a mission, with validators and up to 3 correction rounds (Ollama running)
-python3 generate_mission.py "Bring the blood sample to the hospital." --correct 3 --fly
+# LLM writes a mission, with up to 3 correction rounds (Ollama running)
+python3 generate_mission.py "Bring the blood sample to the hospital." --correct 3
 
-# 5  Whole chain: request -> LLM -> validators -> 4D compiler -> flight (Ollama + simulator running)
+# Whole chain: request -> LLM -> validators -> 4D compiler -> flight (Ollama, simulator, 4DPlanning)
 python3 run_pipeline.py "Bring the blood sample to the lab and the medicine to the hospital at the same time." --fly
 
-# 6  Run the test set and score it
+# Small test set (8 requests), then score it
 python3 generate_mission.py --batch commands.txt --correct 3 --tag v2-c3
 python3 score.py --tag v2-c3
+
+# Evaluation set (25 requests): LLM only vs. validators with 0/1/3 correction rounds; 1-2 h, no simulator
+python3 run_eval.py --tag eval-v1         # report: results/eval_eval-v1.md
 ```
 
-## Design principles
+Restart the simulator before every flight: the flight scripts refuse to fly if the drones are not at their
+start positions.
 
-1. **The LLM interprets, code decides.** The model only translates the request; deterministic code checks the
-   mission and computes the paths.
-2. **Fail closed.** A mission that is still invalid after the last correction round is refused, never flown.
-3. **Local and reproducible.** The model runs on the team's own computer (no cloud costs, no internet
-   connection, data stay on site); temperature 0 and a fixed seed make runs repeatable.
-4. **Measure everything.** Every LLM call is logged (prompt, answer, tokens, time, errors per round).
+## Repository layout
+
+```
+task1_simulation/   Task 1: first multi-drone flight
+pipeline/           Tasks 2-4 and 7: mission schema, world model, examples, LLM generation, validators,
+                    simple executor (altitude layers), scoring, whole-chain script, evaluation
+task5_compiler/     Task 5: 4D compiler (planner4d.py), flight script (fly_4d.py), path checker
+scripts/            check_setup.sh, install_4dplanning.sh
+tests/mocks/        stand-ins for the simulator and Ollama
+docs/               documentation per task, results, references
+figures/            plots and screenshots from our runs
+presentations/      slides
+```
+
+## Design decisions
+
+1. The LLM only translates the request into a mission. Deterministic code checks the mission and computes the paths.
+2. Fail closed: a mission that is still invalid after the last correction round is refused, not flown.
+3. The model runs locally (no cloud service). Temperature 0 and a fixed seed keep runs largely repeatable;
+   GPU inference is not guaranteed to be bit-identical.
+4. Every LLM call is logged (prompt, answer, tokens, time, errors per round) in `pipeline/logs/` (not committed).
 
 ## Documentation
 
-| File | Content |
+| Page | Content |
 |---|---|
-| [docs/01_setup.md](docs/01_setup.md) | Installing and starting the simulator and Ollama; known pitfalls |
-| [docs/02_mission_language.md](docs/02_mission_language.md) | The six actions, ordering, refusal, examples |
-| [docs/03_llm_generation.md](docs/03_llm_generation.md) | Prompt design, model settings, logging |
-| [docs/04_validators.md](docs/04_validators.md) | Rules, error messages, correction loop |
-| [docs/05_results.md](docs/05_results.md) | First results from 15 Nov 2026 and their limits |
-| [task5_compiler/README.md](task5_compiler/README.md) | 4D compiler: design, 4DPlanning build notes, findings, first flights |
-| [docs/references.md](docs/references.md) | Literature |
+| [SETUP.md](SETUP.md) | Installation, first runs, troubleshooting |
+| [docs/01_setup.md](docs/01_setup.md) | Simulator interfaces and behaviour we found (Task 1) |
+| [docs/02_mission_language.md](docs/02_mission_language.md) | Mission JSON, world model, examples, simple executor (Task 2) |
+| [docs/03_llm_generation.md](docs/03_llm_generation.md) | Prompt, model settings, test set, logging (Task 3) |
+| [docs/04_validators.md](docs/04_validators.md) | Rules, error messages, correction loop (Task 4) |
+| [task5_compiler/README.md](task5_compiler/README.md) | 4D compiler, 4DPlanning findings, flights (Task 5) |
+| [docs/05_results.md](docs/05_results.md) | Results so far and the evaluation setup (Task 7) |
+| [docs/references.md](docs/references.md) | Literature and software |
+| [docs/simulator_clean_install.md](docs/simulator_clean_install.md) | Reinstalling or updating the simulator copy |
 
 ## Acknowledgements
 
-The simulator is the Crazyflie digital twin of the FEDT-Bigrid-UAS repository provided by the chair
-(commit `0b01ccd`; pinned copy: [FEDT-Bigrid-UAS-topic11](https://github.com/GungorFrankie/FEDT-Bigrid-UAS-topic11)). The 4D planner is [4DPlanning](https://github.com/amathsow/4DPlanning) by Sow et al. (2026).
-Neither is included here; see the set-up notes and [docs/references.md](docs/references.md).
+The simulator is the Crazyflie digital twin from the chair's repository
+[FEDT-Bigrid-UAS](https://github.com/ShaneCan/FEDT-Bigrid-UAS). We use a pinned copy of commit `0b01ccd`
+with a few fixes: [FEDT-Bigrid-UAS-topic11](https://github.com/GungorFrankie/FEDT-Bigrid-UAS-topic11).
+The 4D planner is [4DPlanning](https://github.com/amathsow/4DPlanning) by Sow et al. (2026). Neither is
+included in this repository.
 
 ## License
 
-To be agreed with the chair before the repository is made public.
+No license has been chosen yet; it will be agreed with the chair. Until then, all rights remain with the authors.

@@ -1,14 +1,14 @@
-# 01 · Set-up: simulator and local LLM (Task 1)
+# 01 · Simulator and local LLM (Task 1)
 
-> For a complete step-by-step installation see [SETUP.md](../SETUP.md). This page documents the
-> simulator's interfaces and what we learned about it.
+> Installation step by step: [SETUP.md](../SETUP.md). This page describes the simulator's interfaces and the
+> behaviour we found while using it.
 
 ## 1 Simulator
 
 The simulator is the Crazyflie digital twin in the chair's repository
 [FEDT-Bigrid-UAS](https://github.com/ShaneCan/FEDT-Bigrid-UAS) (tested at commit `0b01ccd`,
-"update interfaces for new crazyswarm2", 10 Nov 2026). We keep a pinned copy of exactly that version, plus a WSL
-display mount, at [FEDT-Bigrid-UAS-topic11](https://github.com/GungorFrankie/FEDT-Bigrid-UAS-topic11). It runs in Docker: Ubuntu 22.04, ROS 2 Humble,
+"update interfaces for new crazyswarm2", 10 Nov 2026). We keep a pinned copy of that version, plus a WSL display mount and a
+few fixes, at [FEDT-Bigrid-UAS-topic11](https://github.com/GungorFrankie/FEDT-Bigrid-UAS-topic11). It runs in Docker: Ubuntu 22.04, ROS 2 Humble,
 Webots R2025a, eight simulated Crazyflie 2.1 drones (`cf231` … `cf238`).
 
 Tested host: Windows 11, WSL2 with Ubuntu 24.04, Docker Engine with Compose v2, WSLg for the window.
@@ -33,7 +33,7 @@ Ctrl+C stops and removes the container.
 | Task completion | `GET /tasks/<task_id>` (HTTP 200 only means "accepted") |
 | State diagrams | `http://127.0.0.1:8080/webview.html` … `:8087` |
 
-### Facts learned in Task 1
+### What we found in Task 1
 
 - **Use the phase, not the state, to detect landing:** after landing, `state` stays `landing`; `phase` becomes `landed`.
 - **Use simulation time:** the simulation can run slower than real time, so all waiting in our scripts uses
@@ -66,16 +66,20 @@ runs about 82 % on the GPU at roughly 10 tokens per second.
 ## 3 Python packages on the host
 
 ```bash
-pip install -r requirements.txt
-# or with apt: sudo apt install -y python3-requests python3-jsonschema python3-matplotlib
+sudo apt install -y python3-requests python3-jsonschema python3-matplotlib
 ```
 
+`requirements.txt` lists the same packages for a virtual environment (`python3 -m venv .venv`,
+`source .venv/bin/activate`, `pip install -r requirements.txt`). On Ubuntu 24.04 a plain `pip install` outside
+a virtual environment is blocked by the system.
+
 ## Known pitfalls
+
+Simulator-specific ones are listed here; installation problems are in the
+[SETUP.md troubleshooting table](../SETUP.md#troubleshooting).
 
 | Symptom | Cause | Fix |
 |---|---|---|
 | Drones never reach "landed" | waiting for `state` | wait for `phase == "landed"` |
 | Script waits forever, positions frozen | simulation clock stopped | restart the simulator |
-| `apt` 404 errors | outdated package lists | `sudo apt update` first |
-| Ollama installer fails | `zstd` missing | `sudo apt install zstd` |
 | CSV column mismatch in `logs/llm_runs.csv` | log written by an older script version | move the old log away before a new run |

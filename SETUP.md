@@ -1,4 +1,4 @@
-# Set-up guide: from a fresh computer to the first flight
+# Setup guide: from a fresh computer to the first flight
 
 This guide installs everything needed to run the project, step by step. Every step ends with a **check**, so
 you know it worked before you go on. At any point you can run the automatic check:
@@ -61,7 +61,7 @@ The simulator comes from the chair's repository
 copy [FEDT-Bigrid-UAS-topic11](https://github.com/GungorFrankie/FEDT-Bigrid-UAS-topic11): the chair's version
 `0b01ccd` (10 Nov 2026, tag `topic11-base`) plus a WSL display mount and the files that version needs but that are
 not in the chair's repository. The chair's repository has changed since then (see the note below), so use the copy
-to get exactly the tested set-up. **Another simulator folder already on the computer?** Follow
+to get exactly the tested setup. **Another simulator folder already on the computer?** Follow
 [docs/simulator_clean_install.md](docs/simulator_clean_install.md) first.
 
 ```bash

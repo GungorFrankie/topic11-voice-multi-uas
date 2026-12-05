@@ -18,7 +18,7 @@ Run:
     python3 planner4d.py ../pipeline/examples/valid/v2_two_deliveries_then.json \
         --planner ~/4DPlanning/preflight_plan
     python3 planner4d.py MISSION.json --planner straight      # no 4DPlanning: straight-line legs
-Options: --sep 0.3 (minimum distance in m), --dt, --res, --max-repairs, --out DIR, --plot
+Options: --sep 0.3 (minimum distance in m), --res (cube size; the time step follows from it), --max-repairs, --out DIR, --plot
 """
 import argparse
 import itertools
@@ -33,7 +33,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 WORLD = HERE.parent / "pipeline" / "world.json"
 
-# ---------------------------------------------------------------- grid and time (proposal, see README)
+# ---------------------------------------------------------------- grid and time (see README)
 HALL = dict(xmin=-2.0, xmax=2.0, ymin=-2.0, ymax=2.0, zmax=1.5)
 RES = 0.1                      # [m] edge of one cube (voxel)
 CRUISE_SPEED = 0.25            # [m/s] same as fly_mission.py

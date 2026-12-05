@@ -25,4 +25,9 @@ echo "== 4/4 compile (Release = optimised; a few minutes)"
 cmake -DCMAKE_BUILD_TYPE=Release -Wno-dev . > /dev/null
 make -j"$(nproc)"
 
-./preflight_plan --help 2>&1 | grep -q "Allowed options" && echo "OK: $DIR/preflight_plan works"
+out=$(./preflight_plan --help 2>&1 || true)          # --help exits non-zero; with pipefail a pipe would fail here
+if grep -q "Allowed options" <<< "$out"; then
+  echo "OK: $DIR/preflight_plan works"
+else
+  echo "FAILED: $DIR/preflight_plan does not start"; exit 1
+fi

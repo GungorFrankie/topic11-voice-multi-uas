@@ -196,12 +196,13 @@ def run_one(request, args, world, schema):
     (llm_dir / f"{stamp}_prompt.txt").write_text(messages[0]["content"] + "\n\n=====\n\n" + messages[1]["content"])
 
     total = {"wall_s": 0.0, "load_s": 0.0, "answer_tokens": 0, "generate_s": 0.0}
-    rounds_log, mission, errors, first_errors = [], None, None, None
+    rounds_log, walls, mission, errors, first_errors = [], [], None, None, None
     for rnd in range(args.correct + 1):                       # round 0 = first answer, then corrections
         answer, thinking, timing = ask_llm(messages, args.model, schema, not args.no_format, args.think,
                                            args.temperature, args.seed, args.ctx)
         for k in total:
             total[k] += timing.get(k, 0)
+        walls.append(timing["wall_s"])
         (llm_dir / f"{stamp}_answer{rnd}.txt").write_text(answer + ("\n\n----- thinking -----\n" + thinking if thinking else ""))
         try:
             mission = extract_json(answer)
@@ -237,6 +238,7 @@ def run_one(request, args, world, schema):
     result = {"time": stamp, "model": args.model, "prompt": args.prompt, "tag": args.tag or args.prompt,
               "forced_format": not args.no_format, "ctx": args.ctx, "request": request, **total,
               "tokens_per_s": round(total["answer_tokens"] / max(total["generate_s"], 1e-9), 1),
+              "wall_per_round": ";".join(str(w) for w in walls),
               "correct_rounds_max": args.correct, "rounds_used": len(rounds_log) - 1,
               "errors_per_round": " > ".join(rounds_log), "first_valid": not first_errors,
               "outcome": outcome, "parsed": mission is not None, "schema_ok": True,
