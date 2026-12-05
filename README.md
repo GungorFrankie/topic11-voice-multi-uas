@@ -26,7 +26,7 @@ Speech input is planned for January 2027.
 | 4 Validators and correction | Done: 10 rule groups, correction loop, fail closed | [docs/04_validators.md](docs/04_validators.md) |
 | 5 Mission compiler (4D) | First version: 4DPlanning + own separation check and delay repair; two flights in Webots | [`task5_compiler/`](task5_compiler/README.md) |
 | 6 Speech-to-text | Not started (planned for January 2027) | – |
-| 7 Evaluation | Started: 25-request test set and `run_eval.py` (accuracy, unsafe passes, with/without validators); not run yet. UAS counts, execution success, allocation quality and latency are not covered yet | [docs/05_results.md](docs/05_results.md) |
+| 7 Evaluation | Started: first run of the 25-request evaluation set (5 Dec 2026). UAS counts, execution success, allocation quality and latency are not covered yet | [docs/05_results.md](docs/05_results.md) |
 
 ### Deliverables
 
@@ -62,6 +62,11 @@ test world. They show that the pipeline works; they are not yet statistically me
   (prompt v2 with validators and up to 3 correction rounds). With validators, no unsafe mission was accepted
   (without: 3 and 2). The correction rounds raised the mean time per request from 37 s to 93 s.
   Details: [docs/05_results.md](docs/05_results.md).
+- **Evaluation set, first run (25 requests, 5 Dec 2026):** LLM only 16/25 correct with 8 unsafe missions passed;
+  validators without correction 23/25 with none passed; validators with up to 3 correction rounds 24/25 with none
+  passed (paired McNemar test against LLM only: p = 0.008). Most of the gain came from refusing invalid missions;
+  correction turned only two invalid answers into valid missions. The remaining error is a request for a parcel
+  that does not exist ("insulin"), which the model answered with a mission that passed the validators.
 - **Task 5 (20 Nov 2026, Webots):**
 
   | Run | Planned closest distance | Flown closest distance | Behind schedule | Tracking error mean / max |
@@ -76,7 +81,7 @@ test world. They show that the pipeline works; they are not yet statistically me
   - It can report "0 colliding pairs" while two drones share a cell, so the compiler checks separation itself.
   - It writes paths in absolute time; read as relative paths, later legs wait twice.
 
-Limits: 8 test requests, a single model, simplified Webots motion (not the real firmware), a dummy battery
+Limits: small test sets written by the team (8 and 25 requests), a single model and seed, simplified Webots motion (not the real firmware), a dummy battery
 value from the simulator, and no speech input yet.
 
 ## Setup
