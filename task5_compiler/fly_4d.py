@@ -9,6 +9,10 @@ fly_4d.py - fly the verified 4D trajectories of planner4d.py in the Webots simul
         -> log: real positions, smallest real distance between flying drones,
            and the tracking error (real position vs. planned position)
 
+World v2: if the plan has camera positions (inspect), the script also reports how many of them were reached:
+a camera position counts as reached when the drone came within --camera-tol (default 0.15 m) of it during its
+planned hover window.
+
 Run (simulator must show READY):
     python3 fly_4d.py plan4d_out/trajectories.json
     python3 fly_4d.py plan4d_out/trajectories.json --dry-run     # print the command schedule only
@@ -118,6 +122,7 @@ def main():
     ap.add_argument("trajectories")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--logs", default="logs")
+    ap.add_argument("--camera-tol", type=float, default=0.15, help="[m] a camera position counts as reached within this")
     args = ap.parse_args()
     plan = json.load(open(args.trajectories))
     if plan.get("status") != "OK":
@@ -125,7 +130,7 @@ def main():
         return 1
     traj = plan["trajectories"]
     cmds = {u: segments(w) for u, w in traj.items()}
-    print(f"Plan: {len(traj)} drones, planned minimum distance {plan['min_distance_m']} m "
+    print(f"Plan: {len(traj)} drones, planned minimum distance {plan['min_distance_m'] or '-'} m "
           f"(required {plan['min_sep_m']} m)")
     for u, cs in cmds.items():
         print(f"  {u}: " + ", ".join(f"{c[1]}@{c[0]:.1f}s" for c in cs[:3]) + f", ... land@{cs[-1][0]:.1f}s")
@@ -175,6 +180,7 @@ def main():
     csv_path = f"{args.logs}/flight4d_{stamp}.csv"
     stop = threading.Event()
     stats = {"min_d": math.inf, "pair": None, "at": None, "max_err": 0.0, "err_sum": 0.0, "n": 0}
+    samples = []                                       # (drone, t_plan, x, y, z) for the camera check
 
     def logger():
         with open(csv_path, "w", newline="") as f:
@@ -195,6 +201,7 @@ def main():
                         stats["max_err"] = max(stats["max_err"], err)
                         stats["err_sum"] += err; stats["n"] += 1
                     sample[u] = (x, y, z)
+                    samples.append((u, tp, x, y, z))
                     planned = [f"{v:.3f}" for v in p] if p else ["", "", ""]
                     w.writerow([s["sim_time"], f"{tp:.2f}", u, f"{x:.3f}", f"{y:.3f}", f"{z:.3f}",
                                 *planned, f"{err:.3f}" if p else ""])
@@ -226,6 +233,21 @@ def main():
     if stats["n"]:
         print(f"  tracking error real vs. plan: mean {stats['err_sum'] / stats['n']:.2f} m, "
               f"max {stats['max_err']:.2f} m")
+    cams = plan.get("camera_points", {})
+    if cams:
+        reached, total = 0, 0
+        for u, cps in cams.items():
+            for c in cps:
+                total += 1
+                near = [math.dist((x, y, z), (c["x"], c["y"], c["z"])) for v, tp, x, y, z in samples
+                        if v == u and c["t_from"] - 0.5 <= tp <= c["t_to"] + 0.5]
+                if near and min(near) <= args.camera_tol:
+                    reached += 1
+                else:
+                    print(f"  camera position NOT reached: {u} {c['object']} ({c['x']}, {c['y']}, {c['z']}), "
+                          f"closest {min(near):.2f} m" if near else f"  camera position NOT reached: {u} {c['object']} (no samples)")
+        print(f"  camera positions reached: {reached}/{total} (within {args.camera_tol} m during the planned hover)")
+        ok = ok and reached == total
     print(f"  real time used: {time.time() - wall0:.1f} s  ·  log: {csv_path}")
     return 0 if ok else 1
 

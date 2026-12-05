@@ -92,10 +92,19 @@ The two requests where the rule does worst are included in the set.
 python3 run_eval.py --world world_v2.json --tag eval-v2     # about 1 h; report: results/eval_eval-v2.md
 ```
 
+## Compiler and flight
+
+`task5_compiler/planner4d.py` handles `inspect`, inspection objects as obstacles and both no-fly zones, and re-checks
+the battery on the final plan; `fly_4d.py` reports how many camera positions were reached. `run_pipeline.py
+--world world_v2.json` uses prompt v3 and schema v0.2. Details and what has been checked:
+[task5_compiler/README.md](../task5_compiler/README.md#world-v2-inspections-obstacles-and-no-fly-zones-5-dec-2026).
+The altitude-layer executor (`fly_mission.py`) stays world v1 only.
+
 ## Not done yet
 
-- Compiler and flight: `planner4d.py`, `fly_mission.py` and `run_pipeline.py` do not handle `inspect` or no-fly
-  zones yet. Zone paths (for example pharmacy → emergency crosses the helipad area) are the compiler's job; the
-  validators only check targets.
+- Run the compiler with 4DPlanning on world v2 (obstacles and the time-limited zone in the map) and fly a first
+  inspection in Webots.
+- Flight subset for RQ4: about 10 correct missions from eval-v2 (two or three drones at once, each inspection
+  pattern, a route past the helipad area, a "then" mission).
 - Spoken versions of the requests (RQ1) and runs with 2 and 4 drones (RQ4).
 - Sequences where one request changes the state for the next (the current dynamic tests set the state per request).

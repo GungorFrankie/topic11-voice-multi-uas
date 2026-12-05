@@ -428,7 +428,10 @@ def main():
         if mission:
             show(mission)
         print(f"  -> {result.get('outcome', 'failed').upper()}" + (f": {result['problems'][:200]}" if result.get("problems") else ""))
-        if args.fly and result.get("executable") and len(requests_list) == 1:
+        if args.fly and world.get("version") == 2:
+            print("  --fly uses the altitude-layer executor (world v1 only). For world v2 fly with the 4D compiler:\n"
+                  "  python3 run_pipeline.py \"<request>\" --world world_v2.json --fly")
+        elif args.fly and result.get("executable") and len(requests_list) == 1:
             import subprocess
             subprocess.run([sys.executable, str(HERE / "fly_mission.py"), str(HERE / result["file"]), "--world", args.world])
 

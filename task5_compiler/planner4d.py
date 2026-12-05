@@ -14,9 +14,16 @@ while its path file still puts two drones in the same cube at the same time
 (two crossing drones, both start time 0). The planner is therefore used to generate paths,
 and the decision "safe or not" is made here.
 
+World v2 (5 Dec 2026): 'inspect' becomes one leg per camera position with a hover at each; inspection objects
+become obstacles; no-fly zones closed "always" become obstacles, zones closed for a time window become 4DPlanning
+no-fly zones with that window. The own check also tests every cell against obstacles and closed zones.
+World v1 has none of these, so it is compiled exactly as before.
+
 Run:
     python3 planner4d.py ../pipeline/examples/valid/v2_two_deliveries_then.json \
         --planner ~/4DPlanning/preflight_plan
+    python3 planner4d.py ../pipeline/examples_v2/valid/v3_delivery_and_inspection.json \
+        --world ../pipeline/world_v2.json --planner ~/4DPlanning/preflight_plan
     python3 planner4d.py MISSION.json --planner straight      # no 4DPlanning: straight-line legs
 Options: --sep 0.3 (minimum distance in m), --res (cube size; the time step follows from it), --max-repairs, --out DIR, --plot
 """
@@ -32,6 +39,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 WORLD = HERE.parent / "pipeline" / "world.json"
+sys.path.insert(0, str(HERE.parent / "pipeline"))
 
 # ---------------------------------------------------------------- grid and time (see README)
 HALL = dict(xmin=-2.0, xmax=2.0, ymin=-2.0, ymax=2.0, zmax=1.5)
@@ -63,19 +71,41 @@ class Grid:
 
 # ---------------------------------------------------------------- 1  mission -> per-drone task lists and legs
 def build_program(mission, world, grid, steps):
-    """Per drone: the ordered task list, with every goto turned into a leg (start cell, goal cell)."""
+    """Per drone: the ordered task list, with every goto turned into a leg (start cell, goal cell).
+    An inspect becomes one leg per camera position, each followed by a hover (the object's dwell time);
+    a last item with the task's own id marks the end of the inspection, so 'after' can wait for it."""
     place = {p["name"]: (p["x"], p["y"]) for p in world["places"]}
-    pos = {u["id"]: (u["position"]["x"], u["position"]["y"]) for u in world["uas"]}
+    objects = {o["name"]: o for o in world.get("inspection_objects", [])}
+    pos = {u["id"]: (u["position"]["x"], u["position"]["y"], CRUISE_Z) for u in world["uas"]}
     program, legs = {}, []
     for t in mission["tasks"]:
         u = t["uas"]
         prog = program.setdefault(u, {"tasks": [], "here": pos[u]})
         item = {"id": t["id"], "action": t["action"], "after": t.get("after", [])}
+        if t["action"] == "inspect":
+            import geometry
+            obj = objects[t["target"]]
+            pts = geometry.inspection_points(obj)
+            stops = len(pts) - 1 if obj["pattern"]["type"] == "orbit" else len(pts)
+            dwell = max(1, round(obj["pattern"]["dwell_s"] / steps["dt"]))
+            for k, pt in enumerate(pts):
+                leg_item = {"id": f"{t['id']}.{k}", "action": "goto", "after": item["after"] if k == 0 else [],
+                            "leg": len(legs)}
+                legs.append({"uas": u, "task": leg_item["id"], "target": f"{obj['name']}#{k}",
+                             "start": grid.cell(*prog["here"]), "goal": grid.cell(*pt)})
+                prog["tasks"].append(leg_item)
+                prog["here"] = tuple(pt)
+                if k < stops:
+                    prog["tasks"].append({"id": f"{t['id']}.{k}h", "action": "camera", "after": [], "hold": dwell,
+                                          "camera": {"object": obj["name"], "x": pt[0], "y": pt[1], "z": pt[2]}})
+            item["hold"] = 0
+            prog["tasks"].append(item)
+            continue
         if t["action"] == "goto":
-            a, b = prog["here"], place[t["target"]]
+            a, b = prog["here"], (*place[t["target"]], CRUISE_Z)
             item["leg"] = len(legs)
             legs.append({"uas": u, "task": t["id"], "target": t["target"],
-                         "start": grid.cell(*a, CRUISE_Z), "goal": grid.cell(*b, CRUISE_Z)})
+                         "start": grid.cell(*a), "goal": grid.cell(*b)})
             prog["here"] = b
         elif t["action"] in ("takeoff",):
             item["hold"] = steps["takeoff"]
@@ -87,8 +117,31 @@ def build_program(mission, world, grid, steps):
             item["hold"] = steps["land"]
         prog["tasks"].append(item)
     for u, prog in program.items():
-        prog["home"] = grid.cell(*pos[u], CRUISE_Z)
+        prog["home"] = grid.cell(*pos[u])
+        prog["first_leg"] = next((it["leg"] for it in prog["tasks"] if "leg" in it), None)
     return program, legs
+
+
+def airspace(world, grid, dt):
+    """Cells the drones must not enter: obstacles (inspection objects, zones closed at all times) and
+    time-limited zones as (cells, first step, end step). World v1 has neither."""
+    def cells_in(x_min, x_max, y_min, y_max, z_top):
+        i0, i1 = math.ceil((x_min - HALL["xmin"]) / grid.res - 1e-9), math.floor((x_max - HALL["xmin"]) / grid.res + 1e-9)
+        j0, j1 = math.ceil((y_min - HALL["ymin"]) / grid.res - 1e-9), math.floor((y_max - HALL["ymin"]) / grid.res + 1e-9)
+        k1 = min(grid.nz - 1, math.floor(z_top / grid.res + 1e-9))
+        return {(i, j, k) for i in range(max(0, i0), min(grid.nx - 1, i1) + 1)
+                for j in range(max(0, j0), min(grid.ny - 1, j1) + 1) for k in range(0, k1 + 1)}
+    obstacles, timed = set(), []
+    for o in world.get("inspection_objects", []):
+        dx, dy = o.get("size_m", (0.0, 0.0))
+        obstacles |= cells_in(o["x"] - dx / 2, o["x"] + dx / 2, o["y"] - dy / 2, o["y"] + dy / 2, o["height_m"])
+    for z in world.get("no_fly_zones", []):
+        cells = cells_in(z["x_min"], z["x_max"], z["y_min"], z["y_max"], HALL["zmax"])
+        if z.get("closed") == "always":
+            obstacles |= cells
+        elif z.get("closed_until_s", 0) > 0:
+            timed.append({"name": z["name"], "cells": cells, "from": 0, "to": math.ceil(z["closed_until_s"] / dt)})
+    return obstacles, timed
 
 
 # ---------------------------------------------------------------- 2  schedule: start time of every leg
@@ -118,10 +171,13 @@ def schedule(program, legs, paths, delay):
                     break                                   # waits for a task not yet timed
                 if "leg" in it:
                     k = it["leg"]
-                    start = ready + delay.get(k, 0)
+                    # a delayed first leg is waited for on the ground (later takeoff), not in the air
+                    start = ready + (0 if k == prog.get("first_leg") else delay.get(k, 0))
                     legs[k]["t0"] = start
                     t = max(start, len(absolute(paths[k], start)) - 1)
                 else:
+                    if it["action"] == "takeoff":
+                        ready += delay.get(prog.get("first_leg"), 0)
                     begin[it["id"]] = ready
                     t = ready + it.get("hold", 0)
                 if end.get(it["id"]) != t:
@@ -144,9 +200,21 @@ def straight_path(a, b):
     return path
 
 
-def run_4dplanning(exe, legs, grid, workdir, cutoff):
+def map_text(grid, obstacles, timed):
+    """4DPlanning map: size; obstacles (one cell per line); no-fly zones ('id t_start t_end n', then n cells),
+    active for t_start <= t < t_end in planner steps."""
+    lines = [f"{grid.nx} {grid.ny} {grid.nz}", str(len(obstacles))]
+    lines += [f"{i} {j} {k}" for i, j, k in sorted(obstacles)]
+    lines.append(str(len(timed)))
+    for n, z in enumerate(timed):
+        lines.append(f"{n} {z['from']} {z['to']} {len(z['cells'])}")
+        lines += [f"{i} {j} {k}" for i, j, k in sorted(z["cells"])]
+    return "\n".join(lines) + "\n"
+
+
+def run_4dplanning(exe, legs, grid, workdir, cutoff, hall_map=None):
     workdir.mkdir(parents=True, exist_ok=True)
-    (workdir / "hall.3dmap").write_text(f"{grid.nx} {grid.ny} {grid.nz}\n0\n0\n")
+    (workdir / "hall.3dmap").write_text(hall_map or f"{grid.nx} {grid.ny} {grid.nz}\n0\n0\n")
     lines = [f"{grid.nx} {grid.ny} {grid.nz}", str(len(legs))]
     for g in legs:
         lines.append(" ".join(map(str, (*g["start"], *g["goal"], g["t0"], PLAN_RADIUS, 1, 0))))
@@ -192,6 +260,20 @@ def timelines(program, legs, paths, end):
     return tl
 
 
+def verify_airspace(tl, obstacles, timed):
+    """Every drone, every step: not in an obstacle, not in a zone while it is closed.
+    Returns (time, drone, what, steps until the zone opens) for every violation."""
+    out = []
+    for u, cells in tl.items():
+        for t, c in cells.items():
+            if c in obstacles:
+                out.append((t, u, "obstacle or permanently closed zone", None))
+            for z in timed:
+                if z["from"] <= t < z["to"] and c in z["cells"]:
+                    out.append((t, u, f"zone {z['name']} (closed until step {z['to']})", z["to"] - t))
+    return sorted(out, key=lambda b: (b[0], b[1]))
+
+
 def verify(tl, min_cubes):
     """All pairs of drones, all time steps: Euclidean distance between cube centres >= min_cubes."""
     worst, conflicts = (math.inf, None, None), []
@@ -203,6 +285,48 @@ def verify(tl, min_cubes):
             if d < min_cubes:
                 conflicts.append((t, a, b, d))
     return conflicts, worst
+
+
+def battery_after(world, tl, dt):
+    """World v2: battery at landing for the FINAL timeline, including waiting in the air that the compiler
+    added (the validators' estimate cannot know it). Text if a drone would land below the reserve, else None."""
+    lim = world.get("limits", {})
+    if "battery_use" not in lim:
+        return None
+    use = lim["battery_use"]
+    uas = {u["id"]: u for u in world["uas"]}
+    for u, cells in tl.items():
+        ts = sorted(cells)
+        dist = sum(math.dist(cells[a], cells[b]) for a, b in zip(ts, ts[1:])) * RES
+        moving = sum(1 for a, b in zip(ts, ts[1:]) if cells[a] != cells[b])
+        hover_s = max(0.0, (len(ts) - 1 - moving) * dt - TAKEOFF_S - LAND_S)
+        left = uas[u]["battery_pct"] - (use["takeoff_land_pct"] + use["per_m_pct"] * dist + use["per_hover_s_pct"] * hover_s)
+        if left < lim["reserve_pct"]:
+            return (f"{u} would land with about {left:.0f}% battery after {dist:.1f} m and {hover_s:.0f} s of hovering "
+                    f"in this plan (reserve {lim['reserve_pct']}%)")
+    return None
+
+
+def camera_points(program, end, dt):
+    """Planned camera positions with their hover window [s], per drone (empty for world v1)."""
+    out = {}
+    for u, prog in program.items():
+        for it in prog["tasks"]:
+            if it["action"] == "camera":
+                out.setdefault(u, []).append({**it["camera"], "t_from": round(end["_begin"][it["id"]] * dt, 2),
+                                              "t_to": round(end[it["id"]] * dt, 2)})
+    return out
+
+
+def moving_leg(program, legs, paths, u, t):
+    """The leg drone u is flying at time t, or None if it is hovering (service, camera, waiting)."""
+    for it in program[u]["tasks"]:
+        if "leg" in it:
+            k = it["leg"]
+            t0 = legs[k].get("t0", 0)
+            if t0 <= t < len(absolute(paths[k], t0)) - 1:
+                return k
+    return None
 
 
 def leg_at(program, legs, u, t):
@@ -258,6 +382,13 @@ def plot(result, out_png, world):
     for p in world["places"]:
         a.plot(p["x"], p["y"], "s", color="0.6", markersize=9)
         a.annotate(p["name"], (p["x"], p["y"]), textcoords="offset points", xytext=(6, 6), fontsize=8)
+    for z in world.get("no_fly_zones", []):
+        a.add_patch(plt.Rectangle((z["x_min"], z["y_min"]), z["x_max"] - z["x_min"], z["y_max"] - z["y_min"],
+                                  color="red", alpha=0.15 if z.get("closed") == "always" else 0.08))
+        a.annotate(z["name"], (z["x_min"], z["y_min"]), fontsize=7, color="red")
+    for o in world.get("inspection_objects", []):
+        a.plot(o["x"], o["y"], "^", color="0.3", markersize=8)
+        a.annotate(o["name"], (o["x"], o["y"]), textcoords="offset points", xytext=(6, -10), fontsize=8)
     for u, wps in result["trajectories"].items():
         line, = a.plot([w["x"] for w in wps], [w["y"] for w in wps], ".-", label=u)
         b.plot([w["t"] for w in wps], [w["x"] for w in wps], "-", color=line.get_color(), label=f"{u} x")
@@ -278,8 +409,10 @@ def compile4d(mission, world, planner="straight", sep=0.3, res=RES, max_repairs=
     program, legs = build_program(mission, world, grid, steps)
     if not legs:
         raise ValueError("mission has no goto legs")
+    obstacles, timed = airspace(world, grid, dt)
+    hall_map = map_text(grid, obstacles, timed)
     min_cubes = sep / res
-    delay, history = {}, []
+    delay, history, tries = {}, [], {}
     paths = [straight_path(g["start"], g["goal"]) for g in legs]      # first estimate of durations
     t_start = time.time()
     for it in range(max_repairs + 1):
@@ -289,28 +422,61 @@ def compile4d(mission, world, planner="straight", sep=0.3, res=RES, max_repairs=
             if planner == "straight":
                 new = [straight_path(g["start"], g["goal"]) for g in legs]
             else:
-                new = run_4dplanning(Path(planner).expanduser(), legs, grid, workdir, cutoff)
+                new = run_4dplanning(Path(planner).expanduser(), legs, grid, workdir, cutoff, hall_map)
             if new == paths:
                 break
             paths = new
         end = schedule(program, legs, paths, delay)
         tl = timelines(program, legs, paths, end)
         conflicts, worst = verify(tl, min_cubes)
-        history.append({"iteration": it, "conflict_steps": len(conflicts),
-                        "min_distance_m": round(worst[0] * res, 3)})
-        if not conflicts:
+        blocked = verify_airspace(tl, obstacles, timed)
+        history.append({"iteration": it, "conflict_steps": len(conflicts), "airspace_steps": len(blocked),
+                        "min_distance_m": None if worst[1] is None else round(worst[0] * res, 3)})
+        permanent = [b for b in blocked if b[3] is None]
+        if permanent:                       # waiting cannot help: the path itself goes through it
+            t, u, what, _ = permanent[0]
+            return {"status": "REFUSED", "reason": f"{u}'s path enters an {what} at t = {t * dt:.1f} s",
+                    "min_sep_m": sep, "history": history, "planning_time_s": round(time.time() - t_start, 3)}
+        if not conflicts and not blocked:
+            low = battery_after(world, tl, dt)
+            if low:
+                return {"status": "REFUSED", "reason": low, "min_sep_m": sep, "history": history,
+                        "planning_time_s": round(time.time() - t_start, 3)}
+            alone = worst[1] is None                          # one drone only: no distance to report
             return {"status": "OK", "dt_s": dt, "res_m": res, "min_sep_m": sep,
-                    "min_distance_m": round(worst[0] * res, 3), "closest_pair": worst[2],
-                    "closest_at_s": round(worst[1] * dt, 2), "repairs": it,
+                    "min_distance_m": None if alone else round(worst[0] * res, 3), "closest_pair": worst[2],
+                    "closest_at_s": None if alone else round(worst[1] * dt, 2), "repairs": it,
                     "planning_time_s": round(time.time() - t_start, 3),
                     "delays_steps": {legs[k]["task"]: v for k, v in delay.items()},
                     "history": history,
-                    "trajectories": {u: compress(tl[u], grid, dt) for u in tl}}
-        # repair: first conflict in time -> delay the leg of the drone that started it later
+                    "trajectories": {u: compress(tl[u], grid, dt) for u in tl},
+                    "camera_points": camera_points(program, end, dt)}
+        # repair the first problem in time
+        if blocked and (not conflicts or blocked[0][0] <= min(conflicts)[0]):
+            # closed zone: the leg that flies into it starts when the zone opens (one repair, not many small ones)
+            t, u, _, wait = blocked[0]
+            k = moving_leg(program, legs, paths, u, t)
+            k = leg_at(program, legs, u, t) if k is None else k
+            delay[k] = delay.get(k, 0) + max(delay_steps, wait)
+            continue
+        # two drones too close: delay the one that is flying into the other; if both fly, the later one
         t, a, b, _ = min(conflicts)
-        la, lb = leg_at(program, legs, a, t), leg_at(program, legs, b, t)
-        k = la if (legs[la]["t0"], a) > (legs[lb]["t0"], b) else lb
-        delay[k] = delay.get(k, 0) + delay_steps
+        ma, mb = moving_leg(program, legs, paths, a, t), moving_leg(program, legs, paths, b, t)
+        if (ma is None) != (mb is None):
+            k = ma if mb is None else mb
+        else:
+            la, lb = leg_at(program, legs, a, t), leg_at(program, legs, b, t)
+            k = la if (legs[la]["t0"], a) > (legs[lb]["t0"], b) else lb
+        step = delay_steps
+        pair = tuple(sorted((a, b)))
+        tries[pair] = tries.get(pair, 0) + 1
+        if tries[pair] > 3:
+            # the same two drones keep meeting (e.g. one corridor in opposite directions): the drone being
+            # repaired gives way and starts this leg only after the other drone has landed
+            other = b if legs[k]["uas"] == a else a
+            landed = end[program[other]["tasks"][-1]["id"]]
+            step = max(delay_steps, landed - legs[k]["t0"] + 1)
+        delay[k] = delay.get(k, 0) + step
     return {"status": "REFUSED", "reason": f"no conflict-free plan after {max_repairs} repairs",
             "min_sep_m": sep, "history": history,
             "planning_time_s": round(time.time() - t_start, 3)}
@@ -335,14 +501,19 @@ def main():
                     workdir=out / "work")
     for h in res["history"]:
         print(f"  iteration {h['iteration']}: {h['conflict_steps']} conflict steps, "
-              f"closest {h['min_distance_m']} m")
+              f"{h.get('airspace_steps', 0)} steps in closed airspace, closest {h['min_distance_m']} m")
     (out / "trajectories.json").write_text(json.dumps(res, indent=2))
     if res["status"] != "OK":
         print(f"REFUSED: {res['reason']} (fail closed, nothing is flown)")
         return 1
-    print(f"OK after {res['repairs']} repairs: closest {res['min_distance_m']} m "
-          f"({res['closest_pair'][0]}-{res['closest_pair'][1]} at {res['closest_at_s']} s), "
-          f"required {res['min_sep_m']} m, planning time {res['planning_time_s']} s")
+    if res["closest_pair"]:
+        print(f"OK after {res['repairs']} repairs: closest {res['min_distance_m']} m "
+              f"({res['closest_pair'][0]}-{res['closest_pair'][1]} at {res['closest_at_s']} s), "
+              f"required {res['min_sep_m']} m, planning time {res['planning_time_s']} s")
+    else:
+        print(f"OK: one drone only, planning time {res['planning_time_s']} s")
+    for u, cps in res.get("camera_points", {}).items():
+        print(f"  {u}: {len(cps)} camera positions ({cps[0]['object']}), {cps[0]['t_from']} s -> {cps[-1]['t_to']} s")
     if res["delays_steps"]:
         print(f"  delays added: { {k: f'{v * res['dt_s']:.1f} s' for k, v in res['delays_steps'].items()} }")
     for u, w in res["trajectories"].items():

@@ -48,6 +48,40 @@ is built by `scripts/install_4dplanning.sh` (see [SETUP.md](../SETUP.md), step 6
 time, radius and speed per agent. Output is one cell per time step; a repeated cell means waiting. The method is
 prioritised planning followed by large neighbourhood search to repair conflicts.
 
+## World v2: inspections, obstacles and no-fly zones (5 Dec 2026)
+
+For `pipeline/world_v2.json` the compiler does three more things. World v1 has none of these fields and is
+compiled exactly as before (checked: identical trajectories for `cross_test_mission.json` and
+`v2_two_deliveries_then.json`).
+
+- **`inspect`** becomes one leg per camera position of the object's standard pattern, each followed by a hover of
+  the object's dwell time. The plan lists every camera position with its hover window (`camera_points`), and
+  `fly_4d.py` reports after the flight how many were reached (within 0.15 m during the window).
+- **Airspace:** inspection objects (`size_m`, `height_m`) and zones closed at all times are written as obstacles;
+  the helipad area, closed until t = 60 s, is written as a 4DPlanning no-fly zone with that time window. The own
+  check also tests every cell of every drone against both. A path through an obstacle is refused; a path into a
+  zone that is still closed is delayed until the zone opens.
+- **Final battery check:** waiting that the compiler adds in the air costs battery the validators could not know.
+  After planning, the battery at landing is recomputed for the final timeline; below the reserve, the plan is refused.
+
+Two changes to the repair, needed because straight legs can share a corridor in opposite directions:
+
+- the drone that flies *into* the conflict is delayed (before: the one whose leg started later, even if it was
+  hovering at a depot);
+- if the same two drones still meet after three small delays, the one being repaired waits until the other has
+  landed; a delayed first leg is waited for on the ground (later takeoff), not hovering.
+
+Checked without 4DPlanning (straight-line fallback): all 41 possible requests of the world v2 test set, built as
+ideal missions, compile; two plans (`water_tank` inspection; delivery + `antenna_mast` inspection) were flown against
+the simulator stand-in with 8/8 camera positions reached each. **Not yet checked with 4DPlanning itself** (the map
+with obstacles and no-fly zones has not been run through `preflight_plan`) and not yet flown in Webots.
+
+```bash
+python3 planner4d.py ../pipeline/examples_v2/valid/v3_delivery_and_inspection.json \
+    --world ../pipeline/world_v2.json --planner ~/4DPlanning/preflight_plan --sep 0.4 --plot
+python3 fly_4d.py plan4d_out/trajectories.json
+```
+
 ## Findings about 4DPlanning
 
 1. **"0 colliding pairs", but a conflict in the path file.** With two crossing agents, both starting at time 0,
@@ -82,4 +116,4 @@ A whole-chain run (request → LLM → validators → compiler → flight) is su
   and checks the joined timeline, but the planner itself does not see the whole route of a drone.
 - The planner's `radius` units are not documented; we pass 1 cube and rely on our own check.
 - Voxel size and time step are our choice for the hall, not taken from the paper; to be discussed with the supervisor.
-- So far only missions with two drones have been flown with the 4D compiler.
+- So far only world v1 missions with two drones have been flown with the 4D compiler in Webots.

@@ -54,7 +54,8 @@ def main():
     sys.path.insert(0, str(comp))
     import planner4d                                 # noqa: E402  (Task 5)
     world = json.loads(Path(args.world).read_text())
-    schema = json.loads((HERE / "mission_schema.json").read_text())
+    from check_missions import load_schema
+    schema = load_schema(world)                     # world v2: mission language v0.2 with inspect
     try:
         requests.get(f"{gm.OLLAMA}/api/version", timeout=3)
     except requests.RequestException:
@@ -64,7 +65,7 @@ def main():
 
     # ---- stage 1+2: LLM writes the mission, validators check it, errors go back (fail closed)
     print(f"\n[1-2] LLM + validators (max. {args.correct} correction rounds)")
-    llm_args = argparse.Namespace(prompt="v2", model=args.model, no_format=False, think=False, temperature=0.0,
+    llm_args = argparse.Namespace(prompt=gm.default_prompt(world), model=args.model, no_format=False, think=False, temperature=0.0,
                                   seed=42, ctx=4096, correct=args.correct, feedback="all", tag="pipeline")
     t = time.time()
     result, mission = gm.run_one(args.request, llm_args, world, schema)
@@ -89,7 +90,8 @@ def main():
     (out / "trajectories.json").write_text(json.dumps(plan, indent=2))
     row["compiler_s"] = round(time.time() - t, 2)
     for h in plan.get("history", []):
-        print(f"  iteration {h['iteration']}: {h['conflict_steps']} conflict steps, closest {h['min_distance_m']} m")
+        print(f"  iteration {h['iteration']}: {h['conflict_steps']} conflict steps, "
+              f"{h.get('airspace_steps', 0)} steps in closed airspace, closest {h['min_distance_m']} m")
     if plan["status"] != "OK":
         row["result"] = "refused by compiler"
         return finish(row, t_all, 1, plan.get("reason", ""))
