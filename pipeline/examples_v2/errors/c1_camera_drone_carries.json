@@ -1,0 +1,41 @@
+{
+  "_expect_rule": "C1",
+  "_note": "cf235 has only a camera and cannot carry parcels",
+  "mission_id": "e",
+  "tasks": [
+    {
+      "id": "t1",
+      "uas": "cf235",
+      "action": "takeoff"
+    },
+    {
+      "id": "t2",
+      "uas": "cf235",
+      "action": "goto",
+      "target": "lab"
+    },
+    {
+      "id": "t3",
+      "uas": "cf235",
+      "action": "pickup",
+      "parcel": "p5"
+    },
+    {
+      "id": "t4",
+      "uas": "cf235",
+      "action": "goto",
+      "target": "ward_b"
+    },
+    {
+      "id": "t5",
+      "uas": "cf235",
+      "action": "dropoff",
+      "parcel": "p5"
+    },
+    {
+      "id": "t6",
+      "uas": "cf235",
+      "action": "land"
+    }
+  ]
+}

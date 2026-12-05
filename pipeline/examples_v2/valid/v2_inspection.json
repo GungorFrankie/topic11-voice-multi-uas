@@ -1,0 +1,22 @@
+{
+  "mission_id": "v2",
+  "reasoning": "cf235 has a camera and is closest to the water tank.",
+  "tasks": [
+    {
+      "id": "t1",
+      "uas": "cf235",
+      "action": "takeoff"
+    },
+    {
+      "id": "t2",
+      "uas": "cf235",
+      "action": "inspect",
+      "target": "water_tank"
+    },
+    {
+      "id": "t3",
+      "uas": "cf235",
+      "action": "land"
+    }
+  ]
+}

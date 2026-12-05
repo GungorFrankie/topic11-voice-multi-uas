@@ -8,6 +8,7 @@
 | [Validators and correction loop](04_validators.md) | 4 |
 | [Mission compiler with 4D trajectories](../task5_compiler/README.md) | 5 |
 | [Results and evaluation setup](05_results.md) | 7 |
+| [World v2: campus scenario with inspections](06_world_v2.md) (in progress) | 2–4, 7 |
 | [References](references.md) | – |
 | [Clean reinstall and update of the simulator copy](simulator_clean_install.md) | 1 |
 | [Demo guide](demo_guide.html) (open in a browser) | 1–4 |

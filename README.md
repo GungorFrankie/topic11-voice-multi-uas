@@ -152,6 +152,7 @@ presentations/      slides
 | [docs/04_validators.md](docs/04_validators.md) | Rules, error messages, correction loop (Task 4) |
 | [task5_compiler/README.md](task5_compiler/README.md) | 4D compiler, 4DPlanning findings, flights (Task 5) |
 | [docs/05_results.md](docs/05_results.md) | Results so far and the evaluation setup (Task 7) |
+| [docs/06_world_v2.md](docs/06_world_v2.md) | World v2: inspections, mixed fleet, no-fly zones, battery (in progress) |
 | [docs/references.md](docs/references.md) | Literature and software |
 | [docs/simulator_clean_install.md](docs/simulator_clean_install.md) | Reinstalling or updating the simulator copy |
 

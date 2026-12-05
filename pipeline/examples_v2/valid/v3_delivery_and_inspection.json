@@ -1,0 +1,56 @@
+{
+  "mission_id": "v3",
+  "reasoning": "p2 by cf231 (carry, nearest); antenna mast by cf236 (camera, enough battery).",
+  "tasks": [
+    {
+      "id": "t1",
+      "uas": "cf231",
+      "action": "takeoff"
+    },
+    {
+      "id": "t2",
+      "uas": "cf231",
+      "action": "goto",
+      "target": "depot_b"
+    },
+    {
+      "id": "t3",
+      "uas": "cf231",
+      "action": "pickup",
+      "parcel": "p2"
+    },
+    {
+      "id": "t4",
+      "uas": "cf231",
+      "action": "goto",
+      "target": "hospital"
+    },
+    {
+      "id": "t5",
+      "uas": "cf231",
+      "action": "dropoff",
+      "parcel": "p2"
+    },
+    {
+      "id": "t6",
+      "uas": "cf231",
+      "action": "land"
+    },
+    {
+      "id": "t7",
+      "uas": "cf236",
+      "action": "takeoff"
+    },
+    {
+      "id": "t8",
+      "uas": "cf236",
+      "action": "inspect",
+      "target": "antenna_mast"
+    },
+    {
+      "id": "t9",
+      "uas": "cf236",
+      "action": "land"
+    }
+  ]
+}

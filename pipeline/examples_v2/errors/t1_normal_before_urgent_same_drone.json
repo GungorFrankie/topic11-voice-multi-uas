@@ -1,0 +1,65 @@
+{
+  "_expect_rule": "T1",
+  "_note": "the urgent blood sample waits for the medicine on the same drone",
+  "mission_id": "e",
+  "tasks": [
+    {
+      "id": "t1",
+      "uas": "cf231",
+      "action": "takeoff"
+    },
+    {
+      "id": "t2",
+      "uas": "cf231",
+      "action": "goto",
+      "target": "depot_b"
+    },
+    {
+      "id": "t3",
+      "uas": "cf231",
+      "action": "pickup",
+      "parcel": "p2"
+    },
+    {
+      "id": "t4",
+      "uas": "cf231",
+      "action": "goto",
+      "target": "hospital"
+    },
+    {
+      "id": "t5",
+      "uas": "cf231",
+      "action": "dropoff",
+      "parcel": "p2"
+    },
+    {
+      "id": "t6",
+      "uas": "cf231",
+      "action": "goto",
+      "target": "depot_a"
+    },
+    {
+      "id": "t7",
+      "uas": "cf231",
+      "action": "pickup",
+      "parcel": "p1"
+    },
+    {
+      "id": "t8",
+      "uas": "cf231",
+      "action": "goto",
+      "target": "lab"
+    },
+    {
+      "id": "t9",
+      "uas": "cf231",
+      "action": "dropoff",
+      "parcel": "p1"
+    },
+    {
+      "id": "t10",
+      "uas": "cf231",
+      "action": "land"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "_expect_rule": "C1",
+  "_note": "cf233 has no camera",
+  "mission_id": "e",
+  "tasks": [
+    {
+      "id": "t1",
+      "uas": "cf233",
+      "action": "takeoff"
+    },
+    {
+      "id": "t2",
+      "uas": "cf233",
+      "action": "inspect",
+      "target": "solar_roof"
+    },
+    {
+      "id": "t3",
+      "uas": "cf233",
+      "action": "land"
+    }
+  ]
+}

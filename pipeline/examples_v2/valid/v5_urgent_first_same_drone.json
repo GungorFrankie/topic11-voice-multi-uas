@@ -1,0 +1,64 @@
+{
+  "mission_id": "v5",
+  "reasoning": "cf231 takes the urgent antibiotics first, then the medicine.",
+  "tasks": [
+    {
+      "id": "t1",
+      "uas": "cf231",
+      "action": "takeoff"
+    },
+    {
+      "id": "t2",
+      "uas": "cf231",
+      "action": "goto",
+      "target": "pharmacy"
+    },
+    {
+      "id": "t3",
+      "uas": "cf231",
+      "action": "pickup",
+      "parcel": "p4"
+    },
+    {
+      "id": "t4",
+      "uas": "cf231",
+      "action": "goto",
+      "target": "emergency"
+    },
+    {
+      "id": "t5",
+      "uas": "cf231",
+      "action": "dropoff",
+      "parcel": "p4"
+    },
+    {
+      "id": "t6",
+      "uas": "cf231",
+      "action": "goto",
+      "target": "depot_b"
+    },
+    {
+      "id": "t7",
+      "uas": "cf231",
+      "action": "pickup",
+      "parcel": "p2"
+    },
+    {
+      "id": "t8",
+      "uas": "cf231",
+      "action": "goto",
+      "target": "hospital"
+    },
+    {
+      "id": "t9",
+      "uas": "cf231",
+      "action": "dropoff",
+      "parcel": "p2"
+    },
+    {
+      "id": "t10",
+      "uas": "cf231",
+      "action": "land"
+    }
+  ]
+}

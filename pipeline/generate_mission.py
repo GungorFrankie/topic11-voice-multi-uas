@@ -135,7 +135,108 @@ EXAMPLE_ANSWER = {
         {"id": "t6", "uas": "cf233", "action": "land"}]}
 
 
+# ---- prompt version 3 (5 Dec 2026): world v2 - inspections, capabilities, range, no-fly zones, priorities ----
+ROLE_V3 = """You plan missions for the drone fleet (UAS) of a hospital campus: deliveries of small parcels and camera
+inspections of campus infrastructure. You receive the current state of the fleet and one request from the dispatcher.
+Answer with exactly ONE JSON object in the mission language below. No text before or after it."""
+
+RULES_V3 = """MISSION LANGUAGE
+A mission is {"mission_id": "...", "reasoning": "...", "tasks": [ ... ]}.
+Each task is {"id": "t1", "uas": "<drone id>", "action": "<action>", ...}. Task ids are t1, t2, t3, ... and unique in the mission.
+The seven actions and their fields:
+- takeoff   optional "altitude_m"
+- goto      required "target": the NAME of a place from the list below (never coordinates)
+- pickup    required "parcel": parcel id. The drone must first goto the place where the parcel is.
+- dropoff   required "parcel": parcel id. The drone must first goto the destination.
+- inspect   required "target": the NAME of an inspection object. The drone flies the object's standard camera
+            flight by itself; no goto is needed before it.
+- hold      required "duration_s": seconds to hover
+- land      no extra field
+Order: the tasks of one drone are executed in the order they are listed.
+Every drone that is used starts with takeoff and ends with land.
+To make a task wait until a task of ANOTHER drone is finished, add "after": ["<task id>"].
+Use "after" only when the dispatcher asks for an order between drones ("then", "after that", "once ... has arrived").
+If the dispatcher asks for things "at the same time", do not use "after".
+If the request is impossible, answer {"mission_id": "...", "reasoning": "<why>", "tasks": []}.
+Do not add any field that is not listed here."""
+
+ALLOCATION_V3 = """HOW TO CHOOSE DRONES
+- Use only drones whose status is "idle".
+- Deliveries need a drone that can carry; inspections need a drone that can inspect (it has a camera).
+- A drone carries one parcel at a time; the parcel mass must not exceed the drone's payload limit.
+- The whole route of a drone must be shorter than its range. The range already keeps the battery reserve.
+  Delivery: start -> parcel -> destination, plus pickup and drop-off. Inspection: start -> object, plus its camera flight.
+- Prefer the suitable drone closest to the parcel or object that has enough range.
+- URGENT parcels go first: never make an urgent parcel wait for a normal one.
+- Never fly to a place inside a closed no-fly zone. If the dispatcher asks for one, refuse and say when it opens.
+- Use only places, parcels and inspection objects that appear in the state. If something the dispatcher names does
+  not exist, or no drone can do the job, refuse and explain why in "reasoning".
+- If the dispatcher names a drone that cannot do the job, do not use it: refuse and say why.
+BEFORE YOU WRITE THE TASKS, CHECK: does every place and object exist and is it open? Can every drone you use do its
+job (carry or camera) and does its route fit its range? If any answer is no, "tasks" MUST be [].
+Your "tasks" must follow your own "reasoning". Keep "reasoning" to one or two short sentences."""
+
+
+def world_state_text_v2(world):
+    import geometry
+    lim = world["limits"]
+    place_xy = {p["name"]: (p["x"], p["y"]) for p in world["places"]}
+    per_s_in_m = lim["battery_use"]["per_hover_s_pct"] / lim["battery_use"]["per_m_pct"]
+    service_m = 2 * lim["service_s"] * per_s_in_m             # pickup + dropoff hover, in metres of range
+
+    def near(x, y):
+        name = min(place_xy, key=lambda n: (place_xy[n][0] - x) ** 2 + (place_xy[n][1] - y) ** 2)
+        d = ((place_xy[name][0] - x) ** 2 + (place_xy[name][1] - y) ** 2) ** 0.5
+        return f"{d:.1f} m from {name}"
+    lines = ["CURRENT STATE", "Drones:"]
+    for u in world["uas"]:
+        p = u["position"]
+        can = " and ".join(u["capabilities"])
+        lines.append(f"- {u['id']}: {u['status']}, can {can}, payload limit {u['payload_limit_g']} g, battery {u['battery_pct']}%, "
+                     f"range {geometry.range_m(world, u):.1f} m, at x={p['x']}, y={p['y']} ({near(p['x'], p['y'])})")
+    lines.append("Places: " + ", ".join(f"{p['name']} (x={p['x']}, y={p['y']})" for p in world["places"]))
+    lines.append("Parcels:")
+    for p in world["parcels"]:
+        lines.append(f"- {p['id']}: {p['label']}, {p['mass_g']} g, at {p['at']}" + (", URGENT" if p.get("priority") == "urgent" else ""))
+    lines.append("Inspection objects:")
+    for o in world.get("inspection_objects", []):
+        length, dwell = geometry.inspection_cost(o)
+        cost = length + dwell * per_s_in_m                   # hovering expressed as metres of range
+        lines.append(f"- {o['name']}: {o['label']}, at x={o['x']}, y={o['y']}; its camera flight uses {cost:.1f} m of range")
+    lines.append("No-fly zones:")
+    for z in world.get("no_fly_zones", []):
+        inside = [n for n, (x, y) in place_xy.items() if geometry.zone_at(world, x, y) is z]
+        state = geometry.zone_closed(z) or "open"
+        lines.append(f"- {z['name']} ({z['reason']}): {state}" + (f"; contains {', '.join(inside)}" if inside else ""))
+    lines.append(f"Every drone must land with at least {lim['reserve_pct']}% battery; the range above already includes this. "
+                 f"Pickup and drop-off together use {service_m:.1f} m of range.")
+    return "\n".join(lines)
+
+
+def _example_file(name):
+    m = json.loads((HERE / "examples_v2" / "valid" / name).read_text())
+    return {k: v for k, v in m.items() if not k.startswith("_")}
+
+
+EXAMPLES_V3 = [
+    ("Check the water tank.", "v2_inspection.json"),
+    ("Bring the medicine to the hospital and inspect the antenna mast.", "v3_delivery_and_inspection.json"),
+    ("Take the medicine to the helipad.", "v4_refusal_helipad_closed.json"),
+]
+
+
+def default_prompt(world):
+    return "v3" if world.get("version") == 2 else "v2"
+
+
 def build_messages(request, world, version="v2"):
+    if version == "v3":
+        system = "\n\n".join([ROLE_V3, RULES_V3, ALLOCATION_V3])
+        parts = [f"EXAMPLE {i}\nRequest: {req}\nAnswer: {json.dumps(_example_file(f))}"
+                 for i, (req, f) in enumerate(EXAMPLES_V3, 1)]
+        examples = "\n\n".join(parts) + "\n(The examples only show the format; plan the new request from the current state.)"
+        user = world_state_text_v2(world) + "\n\n" + examples + "\n\nREQUEST\n" + request
+        return [{"role": "system", "content": system}, {"role": "user", "content": user}]
     lim = world["limits"]["min_battery_pct"]
     if version == "v1":
         system = "\n\n".join([ROLE, RULES, ALLOCATION.format(min_battery=lim)])
@@ -279,7 +380,8 @@ def main():
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--ctx", type=int, default=4096, help="context window in tokens; smaller uses less GPU memory (prompt is ~1,250)")
     ap.add_argument("--show-prompt", action="store_true")
-    ap.add_argument("--prompt", choices=["v1", "v2"], default="v2", help="prompt version (v1 = first run on 15 Nov)")
+    ap.add_argument("--prompt", choices=["v1", "v2", "v3"], help="prompt version (v1 = first run on 15 Nov; "
+                    "default: v2 for world v1, v3 for world v2)")
     ap.add_argument("--tag", help="label for this run in the log, e.g. v2-qwen3-4b (default: the prompt version)")
     ap.add_argument("--fly", action="store_true", help="fly the mission if it is executable")
     ap.add_argument("--correct", type=int, default=0, help="Task 4: max. correction rounds with validator feedback (0 = off)")
@@ -287,7 +389,11 @@ def main():
     args = ap.parse_args()
     args.think = {"on": True, "off": False}[args.think]
     world = json.loads(Path(args.world).read_text())
-    schema = json.loads((HERE / "mission_schema.json").read_text())
+    from check_missions import load_schema
+    schema = load_schema(world)
+    args.prompt = args.prompt or default_prompt(world)
+    if (args.prompt == "v3") != (world.get("version") == 2):
+        ap.error("prompt v3 belongs to world v2, prompts v1/v2 to world v1")
 
     if args.show_prompt:
         for m in build_messages(args.request or "<request>", world, args.prompt):

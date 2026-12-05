@@ -23,13 +23,28 @@ HERE = Path(__file__).resolve().parent
 SCHEMA = json.loads((HERE / "mission_schema.json").read_text())
 Draft202012Validator.check_schema(SCHEMA)
 VALIDATOR = Draft202012Validator(SCHEMA)
+_VALIDATORS = {"mission_schema.json": VALIDATOR}
 
 
-def schema_errors(mission):
+def schema_file(world=None):
+    """The schema that belongs to a world: world v2 names its own (mission_schema_v2.json), world v1 uses v0.1."""
+    return (world or {}).get("schema", "mission_schema.json")
+
+
+def load_schema(world=None):
+    return json.loads((HERE / schema_file(world)).read_text())
+
+
+def schema_errors(mission, world=None):
     """Return a list of short, readable error sentences (empty list = schema-valid)."""
+    name = schema_file(world)
+    if name not in _VALIDATORS:
+        schema = load_schema(world)
+        Draft202012Validator.check_schema(schema)
+        _VALIDATORS[name] = Draft202012Validator(schema)
     mission = {k: v for k, v in mission.items() if not k.startswith("_")}   # ignore our own notes
     out = []
-    for e in sorted(VALIDATOR.iter_errors(mission), key=lambda e: list(e.absolute_path)):
+    for e in sorted(_VALIDATORS[name].iter_errors(mission), key=lambda e: list(e.absolute_path)):
         where = "mission"
         path = list(e.absolute_path)
         if len(path) >= 2 and path[0] == "tasks":

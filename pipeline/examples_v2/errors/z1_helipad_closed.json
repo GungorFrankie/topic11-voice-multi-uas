@@ -1,0 +1,41 @@
+{
+  "_expect_rule": "Z1",
+  "_note": "the helipad is closed until t = 60 s",
+  "mission_id": "e",
+  "tasks": [
+    {
+      "id": "t1",
+      "uas": "cf238",
+      "action": "takeoff"
+    },
+    {
+      "id": "t2",
+      "uas": "cf238",
+      "action": "goto",
+      "target": "depot_b"
+    },
+    {
+      "id": "t3",
+      "uas": "cf238",
+      "action": "pickup",
+      "parcel": "p2"
+    },
+    {
+      "id": "t4",
+      "uas": "cf238",
+      "action": "goto",
+      "target": "helipad"
+    },
+    {
+      "id": "t5",
+      "uas": "cf238",
+      "action": "dropoff",
+      "parcel": "p2"
+    },
+    {
+      "id": "t6",
+      "uas": "cf238",
+      "action": "land"
+    }
+  ]
+}

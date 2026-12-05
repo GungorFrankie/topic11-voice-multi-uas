@@ -1,0 +1,23 @@
+{
+  "_expect_rule": "L1",
+  "_note": "lab is a place, not an inspection object",
+  "mission_id": "e",
+  "tasks": [
+    {
+      "id": "t1",
+      "uas": "cf235",
+      "action": "takeoff"
+    },
+    {
+      "id": "t2",
+      "uas": "cf235",
+      "action": "inspect",
+      "target": "lab"
+    },
+    {
+      "id": "t3",
+      "uas": "cf235",
+      "action": "land"
+    }
+  ]
+}
