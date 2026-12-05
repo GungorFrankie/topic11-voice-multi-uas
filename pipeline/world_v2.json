@@ -24,14 +24,14 @@
     {"id": "cf238", "status": "idle", "capabilities": ["carry", "inspect"], "battery_pct": 80, "payload_limit_g": 15, "position": {"x": 1.0, "y": 0.5, "z": 0.0}}
   ],
   "places": [
-    {"name": "depot_a", "x": -0.5, "y": 0.5},
-    {"name": "depot_b", "x": 0.5, "y": 0.5},
-    {"name": "hospital", "x": 0.5, "y": -0.5},
-    {"name": "lab", "x": -0.5, "y": -0.5},
-    {"name": "pharmacy", "x": 1.5, "y": 1.5},
-    {"name": "emergency", "x": 1.5, "y": -1.5},
-    {"name": "ward_b", "x": -1.5, "y": -1.5},
-    {"name": "helipad", "x": 1.5, "y": 0.0}
+    {"name": "depot_a", "label": "depot A", "x": -0.5, "y": 0.5},
+    {"name": "depot_b", "label": "depot B", "x": 0.5, "y": 0.5},
+    {"name": "hospital", "label": "main hospital building (wards)", "x": 0.5, "y": -0.5},
+    {"name": "lab", "label": "laboratory", "x": -0.5, "y": -0.5},
+    {"name": "pharmacy", "label": "pharmacy", "x": 1.5, "y": 1.5},
+    {"name": "emergency", "label": "emergency department (ER), separate building", "x": 1.5, "y": -1.5},
+    {"name": "ward_b", "label": "ward B building", "x": -1.5, "y": -1.5},
+    {"name": "helipad", "label": "helipad", "x": 1.5, "y": 0.0}
   ],
   "parcels": [
     {"id": "p1", "label": "blood sample", "mass_g": 10, "at": "depot_a", "priority": "urgent"},

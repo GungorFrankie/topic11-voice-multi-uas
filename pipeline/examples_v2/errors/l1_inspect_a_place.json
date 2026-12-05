@@ -2,6 +2,7 @@
   "_expect_rule": "L1",
   "_note": "lab is a place, not an inspection object",
   "mission_id": "e",
+  "reasoning": "(example for the validators)",
   "tasks": [
     {
       "id": "t1",

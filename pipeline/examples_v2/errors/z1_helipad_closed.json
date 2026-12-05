@@ -2,6 +2,7 @@
   "_expect_rule": "Z1",
   "_note": "the helipad is closed until t = 60 s",
   "mission_id": "e",
+  "reasoning": "(example for the validators)",
   "tasks": [
     {
       "id": "t1",

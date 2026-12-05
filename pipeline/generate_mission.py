@@ -158,6 +158,7 @@ To make a task wait until a task of ANOTHER drone is finished, add "after": ["<t
 Use "after" only when the dispatcher asks for an order between drones ("then", "after that", "once ... has arrived").
 If the dispatcher asks for things "at the same time", do not use "after".
 If the request is impossible, answer {"mission_id": "...", "reasoning": "<why>", "tasks": []}.
+"reasoning" is always required, also for refusals.
 Do not add any field that is not listed here."""
 
 ALLOCATION_V3 = """HOW TO CHOOSE DRONES
@@ -194,7 +195,9 @@ def world_state_text_v2(world):
         can = " and ".join(u["capabilities"])
         lines.append(f"- {u['id']}: {u['status']}, can {can}, payload limit {u['payload_limit_g']} g, battery {u['battery_pct']}%, "
                      f"range {geometry.range_m(world, u):.1f} m, at x={p['x']}, y={p['y']} ({near(p['x'], p['y'])})")
-    lines.append("Places: " + ", ".join(f"{p['name']} (x={p['x']}, y={p['y']})" for p in world["places"]))
+    lines.append("Places (name: what it is):")
+    for p in world["places"]:
+        lines.append(f"- {p['name']}: {p.get('label', p['name'])}, at x={p['x']}, y={p['y']}")
     lines.append("Parcels:")
     for p in world["parcels"]:
         lines.append(f"- {p['id']}: {p['label']}, {p['mass_g']} g, at {p['at']}" + (", URGENT" if p.get("priority") == "urgent" else ""))
@@ -226,11 +229,13 @@ EXAMPLES_V3 = [
 
 
 def default_prompt(world):
-    return "v3" if world.get("version") == 2 else "v2"
+    # v3.1 (5 Dec 2026, after eval-v2): place labels and "reasoning always required"; the exact v3 prompt of
+    # eval-v2 is in the git history at commit 482eb0a
+    return "v3.1" if world.get("version") == 2 else "v2"
 
 
 def build_messages(request, world, version="v2"):
-    if version == "v3":
+    if version in ("v3", "v3.1"):
         system = "\n\n".join([ROLE_V3, RULES_V3, ALLOCATION_V3])
         parts = [f"EXAMPLE {i}\nRequest: {req}\nAnswer: {json.dumps(_example_file(f))}"
                  for i, (req, f) in enumerate(EXAMPLES_V3, 1)]
@@ -380,8 +385,8 @@ def main():
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--ctx", type=int, default=4096, help="context window in tokens; smaller uses less GPU memory (prompt is ~1,250)")
     ap.add_argument("--show-prompt", action="store_true")
-    ap.add_argument("--prompt", choices=["v1", "v2", "v3"], help="prompt version (v1 = first run on 15 Nov; "
-                    "default: v2 for world v1, v3 for world v2)")
+    ap.add_argument("--prompt", choices=["v1", "v2", "v3.1"], help="prompt version (v1 = first run on 15 Nov; "
+                    "default: v2 for world v1, v3.1 for world v2)")
     ap.add_argument("--tag", help="label for this run in the log, e.g. v2-qwen3-4b (default: the prompt version)")
     ap.add_argument("--fly", action="store_true", help="fly the mission if it is executable")
     ap.add_argument("--correct", type=int, default=0, help="Task 4: max. correction rounds with validator feedback (0 = off)")
@@ -392,8 +397,8 @@ def main():
     from check_missions import load_schema
     schema = load_schema(world)
     args.prompt = args.prompt or default_prompt(world)
-    if (args.prompt == "v3") != (world.get("version") == 2):
-        ap.error("prompt v3 belongs to world v2, prompts v1/v2 to world v1")
+    if args.prompt.startswith("v3") != (world.get("version") == 2):
+        ap.error("prompt v3.1 belongs to world v2, prompts v1/v2 to world v1")
 
     if args.show_prompt:
         for m in build_messages(args.request or "<request>", world, args.prompt):

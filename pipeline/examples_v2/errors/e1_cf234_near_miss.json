@@ -2,6 +2,7 @@
   "_expect_rule": "E1",
   "_note": "cf234 (38 %) would land with about 19 %, just below the reserve",
   "mission_id": "e",
+  "reasoning": "(example for the validators)",
   "tasks": [
     {
       "id": "t1",

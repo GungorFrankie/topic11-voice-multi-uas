@@ -2,6 +2,7 @@
   "_expect_rule": "C1",
   "_note": "cf233 has no camera",
   "mission_id": "e",
+  "reasoning": "(example for the validators)",
   "tasks": [
     {
       "id": "t1",

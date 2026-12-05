@@ -24,9 +24,9 @@ Speech input is planned for January 2027.
 | 2 Mission language | Done (schema v0.1): six actions, `after` ordering, refusal; 21 example missions | [docs/02_mission_language.md](docs/02_mission_language.md) |
 | 3 Local LLM | Done: `qwen3:4b` via Ollama, two prompt versions, first test on 8 requests | [docs/03_llm_generation.md](docs/03_llm_generation.md) |
 | 4 Validators and correction | Done: 10 rule groups, correction loop, fail closed | [docs/04_validators.md](docs/04_validators.md) |
-| 5 Mission compiler (4D) | First version: 4DPlanning + own separation check and delay repair; two flights in Webots | [`task5_compiler/`](task5_compiler/README.md) |
+| 5 Mission compiler (4D) | 4DPlanning + own separation check and delay repair; world v2: inspections, obstacles, no-fly zones. Webots: two world v1 flights, first inspection (8/8 camera positions) | [`task5_compiler/`](task5_compiler/README.md) |
 | 6 Speech-to-text | Not started (planned for January 2027) | – |
-| 7 Evaluation | Started: first run of the 25-request evaluation set (5 Dec 2026). UAS counts, execution success, allocation quality and latency are not covered yet | [docs/05_results.md](docs/05_results.md) |
+| 7 Evaluation | eval-v1 (25 requests, world v1) and eval-v2 (51 requests, world v2 with allocation baselines). Not yet covered: UAS counts, execution success over a flight subset, spoken requests | [docs/05_results.md](docs/05_results.md) |
 
 ### Deliverables
 
@@ -67,6 +67,11 @@ test world. They show that the pipeline works; they are not yet statistically me
   passed (paired McNemar test against LLM only: p = 0.008). Most of the gain came from refusing invalid missions;
   correction turned only two invalid answers into valid missions. The remaining error is a request for a parcel
   that does not exist ("insulin"), which the model answered with a mission that passed the validators.
+- **Eval-v2, world v2 (51 requests, 5 Dec 2026):** LLM only 16/51 correct with 29 unsafe missions passed; validators
+  with up to 3 correction rounds 40/51 (78 %) with none passed and 1 false refusal (k = 0: 28/51, 17 false
+  refusals). Here correction did much of the work, because most errors were fixable (wrong drone type, too little
+  range). The model's drone choices were 19 % longer than the best assignment; a "nearest suitable drone" rule
+  was almost always the best. Details: [docs/05_results.md](docs/05_results.md#eval-v2-world-v2-5-dec-2026).
 - **Task 5 (20 Nov 2026, Webots):**
 
   | Run | Planned closest distance | Flown closest distance | Behind schedule | Tracking error mean / max |
@@ -81,7 +86,10 @@ test world. They show that the pipeline works; they are not yet statistically me
   - It can report "0 colliding pairs" while two drones share a cell, so the compiler checks separation itself.
   - It writes paths in absolute time; read as relative paths, later legs wait twice.
 
-Limits: small test sets written by the team (8 and 25 requests), a single model and seed, simplified Webots motion (not the real firmware), a dummy battery
+- **First inspection in Webots (5 Dec 2026):** cf235 flew the water-tank orbit planned by 4DPlanning with obstacles
+  and the time-limited zone: 8/8 camera positions reached, tracking error 0.09 m mean.
+
+Limits: small test sets written by the team (8, 25 and 51 requests), a single model and seed, simplified Webots motion (not the real firmware), a dummy battery
 value from the simulator, and no speech input yet.
 
 ## Setup

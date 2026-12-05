@@ -29,7 +29,10 @@ import geometry  # noqa: E402
 def validate(mission, world):
     """Return a list of errors: dicts with rule, task, message. Empty list = valid."""
     from check_missions import schema_errors
-    errs = [{"rule": "S1/S2", "task": "", "message": e} for e in schema_errors(mission, world)]
+    found = schema_errors(mission, world)
+    if world.get("version") == 2:
+        found = list(dict.fromkeys(found))          # world v2: the same message only once (v1 unchanged)
+    errs = [{"rule": "S1/S2", "task": "", "message": e} for e in found]
     if errs:
         return errs                     # meaning cannot be checked if the form is broken
     tasks = mission["tasks"]
@@ -69,7 +72,18 @@ def validate(mission, world):
             if u not in uas:
                 err("A1", t["id"], f"UAS {u} does not exist. Available: {', '.join(usable)}.")
             elif uas[u]["status"] != "idle":
-                err("A2", t["id"], f"UAS {u} is {uas[u]['status']}, not idle. Use another UAS, e.g. {usable[0] if usable else 'none'}.")
+                if v2:      # suggest a drone that can do what this drone was given (carry and/or camera)
+                    needs = {c for x in tasks if x.get("uas") == u
+                             for c in [{"pickup": "carry", "dropoff": "carry", "inspect": "inspect"}.get(x.get("action"))] if c}
+                    mine = [x for x in tasks if x.get("uas") == u]
+                    fits = [d for d in usable if needs <= set(uas[d].get("capabilities", []))
+                            and uas[d]["battery_pct"] - geometry.battery_use(world, *geometry.drone_route(world, d, mine))
+                            >= reserve]                                   # and can fly these tasks
+                    hint = f"Use another UAS that can {' and '.join(sorted(needs)) or 'fly'}: {', '.join(fits) or 'none'}" + \
+                           ("" if fits else "; refuse with tasks [] and explain why")
+                    err("A2", t["id"], f"UAS {u} is {uas[u]['status']}, not idle. {hint}.")
+                else:
+                    err("A2", t["id"], f"UAS {u} is {uas[u]['status']}, not idle. Use another UAS, e.g. {usable[0] if usable else 'none'}.")
             elif limit is not None and uas[u]["battery_pct"] < limit:
                 err("A2", t["id"], f"UAS {u} battery {uas[u]['battery_pct']}% is below the {limit}% limit. "
                                    f"Use another UAS: {', '.join(usable)}; if none fits, refuse with tasks [].")

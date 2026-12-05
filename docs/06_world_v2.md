@@ -38,9 +38,9 @@ to be confirmed with the supervisor. Fallback without it: `goto` to named camera
 
 World v1 has none of these fields, so it is checked exactly as before (all v1 examples unchanged).
 
-## Prompt v3
+## Prompt v3 / v3.1
 
-Chosen automatically for world v2. The state lists, per drone, what it can do and its **range** in metres (battery
+Chosen automatically for world v2 (v3 in eval-v2, v3.1 since the changes below). The state lists, per drone, what it can do and its **range** in metres (battery
 above the reserve); inspection flights and pickup/drop-off are given in metres of range too. This way the model's
 range check and rule E1 use the same numbers: for all 132 single jobs (every suitable drone × every delivery or
 inspection) they agree. The prompt is about 6,400 characters (v2: 5,500), so roughly 1,450 tokens.
@@ -96,14 +96,40 @@ python3 run_eval.py --world world_v2.json --tag eval-v2     # about 1 h; report:
 
 `task5_compiler/planner4d.py` handles `inspect`, inspection objects as obstacles and both no-fly zones, and re-checks
 the battery on the final plan; `fly_4d.py` reports how many camera positions were reached. `run_pipeline.py
---world world_v2.json` uses prompt v3 and schema v0.2. Details and what has been checked:
+--world world_v2.json` uses prompt v3.1 and schema v0.2. Details and what has been checked:
 [task5_compiler/README.md](../task5_compiler/README.md#world-v2-inspections-obstacles-and-no-fly-zones-5-dec-2026).
 The altitude-layer executor (`fly_mission.py`) stays world v1 only.
 
+First inspection in Webots (5 Dec 2026): cf235 orbits the water tank, 8/8 camera positions reached; details in the
+task5 README.
+
+## Eval-v2 results (5 Dec 2026)
+
+`python3 run_eval.py --world world_v2.json --tag eval-v2` (prompt v3, commit 482eb0a): 51 requests in about 75 min.
+Full report: [pipeline/results/eval_eval-v2.md](../pipeline/results/eval_eval-v2.md); summary and discussion in
+[05_results.md](05_results.md#eval-v2-world-v2-5-dec-2026).
+
+## Changes after eval-v2 (v2.1)
+
+Eval-v2 stays the reported result for the world as it was. Three changes came out of its error analysis:
+
+| Change | Why (eval-v2) |
+|---|---|
+| The "drone is busy" message (A2) suggests only drones that have the needed capability and enough range; if none, it says to refuse | It suggested cf231 (no camera) for an inspection; the model followed it and a possible request was refused (request 28) |
+| `reasoning` is always required (schema v0.2, prompt line) | Refusals without `reasoning` cost a correction round or ended as a system refusal (requests 34, 37, 45) |
+| Places have readable labels in the prompt ("emergency: emergency department (ER), separate building") | "Emergency department" and "ER" were read as the hospital in 5 of 11 errors; parcels had labels, places only code names |
+
+Prompt v3.1 = v3 + place labels + the `reasoning` line. Because these changes were made after looking at the
+eval-v2 errors, they are tested on the same 51 requests **and** on 17 new requests written afterwards
+(`pipeline/commands_eval_v2_new.txt`), which were not used while making the changes:
+
+```bash
+python3 run_eval.py --world world_v2.json --tag eval-v2.1
+python3 run_eval.py --world world_v2.json --tests commands_eval_v2_new.txt --tag eval-v2.1-new
+```
+
 ## Not done yet
 
-- Run the compiler with 4DPlanning on world v2 (obstacles and the time-limited zone in the map) and fly a first
-  inspection in Webots.
 - Flight subset for RQ4: about 10 correct missions from eval-v2 (two or three drones at once, each inspection
   pattern, a route past the helipad area, a "then" mission).
 - Spoken versions of the requests (RQ1) and runs with 2 and 4 drones (RQ4).

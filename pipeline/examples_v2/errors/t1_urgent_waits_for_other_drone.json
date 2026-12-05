@@ -2,6 +2,7 @@
   "_expect_rule": "T1",
   "_note": "the urgent blood sample waits for the medicine on another drone",
   "mission_id": "e",
+  "reasoning": "(example for the validators)",
   "tasks": [
     {
       "id": "t1",

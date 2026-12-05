@@ -2,12 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://example.org/topic11/mission_v2.schema.json",
   "title": "Mission JSON (Topic 11 DSL), version 0.2",
-  "description": "Delivery and inspection missions for several UAS. Seven actions (v0.1 plus inspect), named places and inspection objects, explicit order. An impossible request is answered with an empty task list and a reasoning text.",
+  "description": "Delivery and inspection missions for several UAS. Seven actions (v0.1 plus inspect), named places and inspection objects, explicit order. An impossible request is answered with an empty task list and a reasoning text. Since 5 Dec 2026 (v0.2.1) \"reasoning\" is always required: refusals without it cost a correction round in eval-v2.",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "mission_id",
-    "tasks"
+    "tasks",
+    "reasoning"
   ],
   "properties": {
     "mission_id": {

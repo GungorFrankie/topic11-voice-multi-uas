@@ -73,8 +73,14 @@ Two changes to the repair, needed because straight legs can share a corridor in 
 
 Checked without 4DPlanning (straight-line fallback): all 41 possible requests of the world v2 test set, built as
 ideal missions, compile; two plans (`water_tank` inspection; delivery + `antenna_mast` inspection) were flown against
-the simulator stand-in with 8/8 camera positions reached each. **Not yet checked with 4DPlanning itself** (the map
-with obstacles and no-fly zones has not been run through `preflight_plan`) and not yet flown in Webots.
+the simulator stand-in with 8/8 camera positions reached each.
+
+First run with 4DPlanning and Webots (5 Dec 2026), `examples_v2/valid/v2_inspection.json` (cf235 inspects the water
+tank): 4DPlanning accepted the map with obstacles and the time-limited zone and planned in 0.16 s without conflicts.
+In Webots: **8/8 camera positions reached** (within 0.15 m during the planned hover), tracking error 0.09 m mean /
+0.38 m max, at most 0.48 s behind the plan; 37.6 s of simulated flight took 634 s of real time. Plan:
+[figures/task5_v2_water_tank_inspection_plan.png](../figures/task5_v2_water_tank_inspection_plan.png).
+Not yet flown in Webots: several drones at once in world v2, and a route past a closed zone.
 
 ```bash
 python3 planner4d.py ../pipeline/examples_v2/valid/v3_delivery_and_inspection.json \

@@ -139,7 +139,12 @@ def main():
 
     drones = {u: Drone(u) for u in traj}
     for u, d in drones.items():
-        s = d.status()
+        try:
+            s = d.status()
+        except requests.ConnectionError:
+            raise SystemExit(f"NOT FLOWN: the simulator does not answer ({d.url}). Start it and wait for READY:\n"
+                             f"  cd ~/FEDT-Bigrid-UAS/cps.asset.crazyflie && "
+                             f"bash controller/cf.PyControl/bin/start_dssim_docker.sh webots")
         if not s.get("connected") or s.get("error"):
             raise SystemExit(f"{u} is not ready. Restart the simulator.")
         x, y, _ = s["telemetry"]["position"]
