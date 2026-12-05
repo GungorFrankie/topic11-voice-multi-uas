@@ -93,9 +93,9 @@ Paired comparison LLM only → k = 3: 8 requests became correct, none became wro
   - request 22: the model replaced cf232 (battery too low) with another drone.
 
   The other failing answers ended in a refusal, by the model or by the system after 3 rounds.
-- On the single, parallel, ordered and informal requests, 15 of 16 first answers were already correct. All errors
-  of "LLM only" are in the refuse and unsafe categories, so the overall numbers depend on how many such requests
-  the set contains (11 of 25 here).
+- On the single, parallel, ordered and informal requests, 15 of 16 first answers were already correct. Apart from
+  request 11, all errors of "LLM only" are in the refuse and unsafe categories (8 of 9), so the overall numbers
+  depend on how many such requests the set contains (9 of 25 here).
 - "Deliver the insulin to the hospital" passed the validators although there is no such parcel. A mission that is
   valid but means something else cannot be detected by rule-based checks.
 - For "Send drone cf239 …" the model returned an empty task list without `reasoning` in all four rounds; the
