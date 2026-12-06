@@ -108,7 +108,7 @@ pre.log{background:#0f1626;color:#d8e0f0;font:12px/1.45 var(--mono);padding:9px 
   <div id="tab-mission">
     <h2>1 · World and request</h2>
     <div class="row">
-      <div class="seg" id="m-world"><button data-w="v1">World 1</button><button data-w="v3">World v3 campus</button></div>
+      <div class="seg" id="m-world"><button data-w="v1">World 1</button><button data-w="v2">World v2 campus</button></div>
       <span class="small muted" id="m-world-note"></span>
     </div>
     <div class="ex" id="m-examples"></div>
@@ -167,7 +167,7 @@ pre.log{background:#0f1626;color:#d8e0f0;font:12px/1.45 var(--mono);padding:9px 
   <div id="tab-sim" class="hidden">
     <h2>Scene</h2>
     <div class="row">
-      <div class="seg" id="s-world"><button data-w="v1">World 1 (default)</button><button data-w="v3">World v3 campus</button></div>
+      <div class="seg" id="s-world"><button data-w="v1">World 1 (default)</button><button data-w="v2">World v2 campus</button></div>
       <label class="small"><input type="checkbox" id="s-headless"> no 3D window (faster)</label>
     </div>
     <div class="small muted" style="margin-top:6px">The scene is switched when the simulator starts: campus = copy of
@@ -211,13 +211,13 @@ const $ = s => document.querySelector(s);
 const COLORS = ["#2F57B2","#E8892B","#1E9E8C","#C0392B","#7B4FB8","#A47A12","#D6589F","#4A8C3A"];
 const DRONES = ["cf231","cf232","cf233","cf234","cf235","cf236","cf237","cf238"];
 const color = u => COLORS[DRONES.indexOf(u) % COLORS.length] || "#555";
-const NAMES = {v1:"World 1", v3:"World v3 campus", modified:"modified scene", missing:"scene not found"};
+const NAMES = {v1:"World 1", v2:"World v2 campus", modified:"modified scene", missing:"scene not found"};
 const EXAMPLES = {
   v1: ["Bring the blood sample to the hospital, then the medicine to the lab.",
        "Bring the blood sample to the hospital and the medicine to the lab at the same time.",
        "Use cf232 to take the medicine to the hospital.",
        "Bring the heavy box to the lab."],
-  v3: ["Check the roof panels after the storm.",
+  v2: ["Check the roof panels after the storm.",
        "Bring the blood sample to the lab while a camera drone inspects the antenna mast.",
        "The ER is out of antibiotics.",
        "Inspect the water tank, then bring the test kits to ward B.",
@@ -245,7 +245,7 @@ function chooseMissionWorld(w){
   mWorld = w; seg($("#m-world"), w);
   $("#m-examples").innerHTML = EXAMPLES[w].map(e => `<button>${esc(e)}</button>`).join("");
   $("#m-examples").querySelectorAll("button").forEach(b => b.onclick = () => $("#m-req").value = b.textContent);
-  $("#m-alloc").disabled = w !== "v3"; if (w !== "v3") $("#m-alloc").value = "0";
+  $("#m-alloc").disabled = w !== "v2"; if (w !== "v2") $("#m-alloc").value = "0";
   if (!S?.job || S.job.opts.world !== w) { preview.t = 0; preview.playing = false; }
   drawMap();
 }
@@ -286,13 +286,13 @@ async function refresh(){
   $("#c-sim").className = "dot " + (sim.ready ? "ok" : sim.answering || sim.busy ? "warn" : "");
   $("#c-sim-t").textContent = sim.ready ? "Simulator READY" : sim.busy === "starting" ? "Simulator starting ..." :
                               sim.busy === "stopping" ? "Simulator stopping ..." : sim.answering ? "Simulator not ready" : "Simulator off";
-  $("#c-scene").className = "dot " + (sim.scene === "v1" || sim.scene === "v3" ? "ok" : "bad");
+  $("#c-scene").className = "dot " + (sim.scene === "v1" || sim.scene === "v2" ? "ok" : "bad");
   $("#c-scene-t").textContent = "Scene: " + (NAMES[sim.scene] || sim.scene);
   $("#c-llm").className = "dot " + (S.ollama ? "ok" : "bad"); $("#c-llm-t").textContent = S.ollama ? "Ollama " + S.model : "Ollama off";
   $("#c-plan").className = "dot " + (S.planner_found ? "ok" : "warn"); $("#c-plan-t").textContent = S.planner_found ? "4DPlanning" : "4DPlanning not found";
   if (!S.planner_found && $("#m-planner").value === "4d" && !S.job) $("#m-planner").value = "straight";
-  if (!mWorld) chooseMissionWorld(sim.scene === "v3" ? "v3" : "v1");
-  if (!sWorld) { sWorld = sim.scene === "v3" ? "v3" : "v1"; seg($("#s-world"), sWorld); }
+  if (!mWorld) chooseMissionWorld(sim.scene === "v2" ? "v2" : "v1");
+  if (!sWorld) { sWorld = sim.scene === "v2" ? "v2" : "v1"; seg($("#s-world"), sWorld); }
   renderSim(sim); renderJob(S.job);
   drawMap();
   setTimeout(refresh, S.job && S.job.fly.running ? 400 : 800);

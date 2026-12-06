@@ -48,9 +48,9 @@ is built by `scripts/install_4dplanning.sh` (see [SETUP.md](../SETUP.md), step 6
 time, radius and speed per agent. Output is one cell per time step; a repeated cell means waiting. The method is
 prioritised planning followed by large neighbourhood search to repair conflicts.
 
-## World v3: inspections, buildings and no-fly zones
+## World v2: inspections, buildings and no-fly zones
 
-For `pipeline/world_v3.json` the compiler does three more things. World v1 has none of these fields and is
+For `pipeline/world_v2.json` the compiler does three more things. World v1 has none of these fields and is
 compiled exactly as before (checked: identical trajectories for `cross_test_mission.json` and
 `v2_two_deliveries_then.json`).
 
@@ -75,16 +75,16 @@ Two changes to the repair, needed because straight legs can share a corridor in 
 - if the same two drones still meet after three small delays, the one being repaired waits until the other has
   landed; a delayed first leg is waited for on the ground (later takeoff), not hovering.
 
-Checked without 4DPlanning (straight-line fallback): all 41 possible requests of the world v3 test set, built as
+Checked without 4DPlanning (straight-line fallback): all 41 possible requests of the world v2 test set, built as
 ideal missions, compile with the return to start.
 
 Webots: the campus scene `crazyflie_campus.wbt` of the simulator repository has the same drones, buildings and
-inspection objects (see [docs/06_world_v3.md](../docs/06_world_v3.md#compiler-and-flight)). Not yet flown there
+inspection objects (see [docs/06_world_v2.md](../docs/06_world_v2.md#compiler-and-flight)). Not yet flown there
 with 4DPlanning.
 
 ```bash
-python3 planner4d.py ../pipeline/examples_v3/valid/v3_delivery_and_inspection.json \
-    --world ../pipeline/world_v3.json --planner ~/4DPlanning/preflight_plan --sep 0.4 --plot
+python3 planner4d.py ../pipeline/examples_v2/valid/v3_delivery_and_inspection.json \
+    --world ../pipeline/world_v2.json --planner ~/4DPlanning/preflight_plan --sep 0.4 --plot
 python3 fly_4d.py plan4d_out/trajectories.json
 ```
 

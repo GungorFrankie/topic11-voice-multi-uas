@@ -1,4 +1,4 @@
-# Evaluation test set for world v3 (campus): 51 requests in 7 categories, for run_eval.py.
+# Evaluation test set for world v2 (campus): 51 requests in 7 categories, for run_eval.py.
 # Line format:   CATEGORY | request || expected outcome || state changes (optional)
 # Expected outcome grammar (score.py):
 #   refuse              the correct answer is an empty task list
@@ -10,10 +10,10 @@
 # State changes describe the fleet at the time of the request (the "dynamic" part, RQ1):
 #   cf233=busy          drone status          cf231.battery=30     battery in %
 #   helipad_area=open   no-fly zone opened    helipad_area=closed  closed (until t = 60 s)
-# World v3: p1 blood sample (urgent) and p3 heavy box (30 g, too heavy) at depot_a; p2 medicine at depot_b;
+# World v2: p1 blood sample (urgent) and p3 heavy box (30 g, too heavy) at depot_a; p2 medicine at depot_b;
 # p4 antibiotics (urgent) at pharmacy; p5 test kits at lab. Carry: cf231-cf234, camera: cf235-cf237, both: cf238.
 # cf232 (22 %) cannot fly; cf234 (38 %) and cf237 (41 %) only short routes. The helipad is closed until t = 60 s.
-# Every expected outcome was checked against world v3 (6 Dec 2026): possible requests have a feasible drone
+# Every expected outcome was checked against world v2 (6 Dec 2026): possible requests have a feasible drone
 # assignment, and the refusals that depend on the fleet state are still impossible.
 # Requests that name a drone that cannot do the job: refusing, or doing the job with a suitable drone, both count.
 

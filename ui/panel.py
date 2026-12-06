@@ -4,7 +4,7 @@ panel.py - local control panel for the Topic 11 pipeline (opens in the browser).
 
     python3 ui/panel.py                 # then open http://127.0.0.1:8765 (opened automatically)
 
-Simulator: choose the scene (world 1 or the campus of world v3), start and stop Webots, see all eight drones.
+Simulator: choose the scene (world 1 or the campus of world v2), start and stop Webots, see all eight drones.
 Mission:   type a request -> local LLM + validators with correction rounds -> 4D compiler -> fly in Webots,
            with a live top-down map. A plan can be previewed on the map without the simulator.
 
@@ -44,8 +44,8 @@ import run_pipeline as rp                           # noqa: E402  (same latency 
 from check_missions import load_schema              # noqa: E402
 from validators import validate                     # noqa: E402
 
-WORLDS = {"v1": PIPE / "world.json", "v3": PIPE / "world_v3.json"}
-WORLD_NAMES = {"v1": "World 1 (default scene)", "v3": "World v3 (campus scene)"}
+WORLDS = {"v1": PIPE / "world.json", "v2": PIPE / "world_v2.json"}
+WORLD_NAMES = {"v1": "World 1 (default scene)", "v2": "World v2 (campus scene)"}
 SCENE = Path("simulation/ds-crazyflies-ext")
 DRONES = [f"cf{i}" for i in range(231, 239)]
 HOST, FIRST_PORT = "http://127.0.0.1", 5000
@@ -72,7 +72,7 @@ class Simulator:
     def scene(self):
         try:
             if self.wbt().read_bytes() == self.wbt("crazyflie_campus.wbt").read_bytes():
-                return "v3"
+                return "v2"
             r = subprocess.run(["git", "-C", str(self.dir), "diff", "--quiet", "HEAD", "--", str(SCENE / "crazyflie.wbt")])
             return "v1" if r.returncode == 0 else "modified"
         except OSError:
@@ -81,7 +81,7 @@ class Simulator:
     def set_scene(self, world):
         if world == self.scene():
             return
-        if world == "v3":
+        if world == "v2":
             shutil.copyfile(self.wbt("crazyflie_campus.wbt"), self.wbt())
         else:
             subprocess.run(["git", "-C", str(self.dir), "checkout", "--", str(SCENE / "crazyflie.wbt")], check=True)
@@ -270,8 +270,8 @@ class Job:
         try:
             schema = load_schema(self.world)
             args = Namespace(prompt=gm.default_prompt(self.world), model=gm.DEFAULT_MODEL, no_format=False, think=False,
-                             temperature=0.0, seed=42, ctx=4096, correct=o["rounds"], feedback="all", tag="panel",
-                             allocator=o["allocator"] and self.world.get("version") == 3)
+                             temperature=0.0, seed=42, ctx=gm.default_ctx(self.world), correct=o["rounds"], feedback="all", tag="panel",
+                             allocator=o["allocator"] and self.world.get("version") == 2)
             t = time.time()
             result, mission = gm.run_one(o["request"], args, self.world, schema)
             gm.log_row(result)

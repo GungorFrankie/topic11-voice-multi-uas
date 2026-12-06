@@ -1,6 +1,6 @@
-# Held-out requests for world v3: 17 requests written after the main test set and not used while changing the
-# prompt or the validators. They show whether changes help beyond the 51 requests of commands_eval_v3.txt.
-# Same world, line format and grammar as commands_eval_v3.txt.
+# Held-out requests for world v2: 17 requests written after the main test set and not used while changing the
+# prompt or the validators. They show whether changes help beyond the 51 requests of commands_eval_v2.txt.
+# Same world, line format and grammar as commands_eval_v2.txt.
 
 simple | Get the medicine over to the pharmacy. || p2>pharmacy
 simple | Have a drone fly around the water tank. || inspect:water_tank

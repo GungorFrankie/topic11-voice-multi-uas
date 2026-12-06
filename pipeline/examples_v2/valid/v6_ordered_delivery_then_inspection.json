@@ -1,7 +1,7 @@
 {
-  "_note": "prompt v3.3 example 2 (request in no test set)",
-  "mission_id": "example-2",
-  "reasoning": "cf233 can carry and has the shortest route to the pharmacy and back; cf238 has a camera and is nearest to the antenna mast. No 'after': both at the same time.",
+  "_note": "prompt v3.4 example 1 (request in no test set)",
+  "mission_id": "example-1",
+  "reasoning": "Drones chosen for the shortest total route there and back that each drone can fly with its capability and battery: cf231, cf238.",
   "tasks": [
     {
       "id": "t1",
@@ -12,25 +12,25 @@
       "id": "t2",
       "uas": "cf233",
       "action": "goto",
-      "target": "pharmacy"
+      "target": "depot_b"
     },
     {
       "id": "t3",
       "uas": "cf233",
       "action": "pickup",
-      "parcel": "p4"
+      "parcel": "p2"
     },
     {
       "id": "t4",
       "uas": "cf233",
       "action": "goto",
-      "target": "lab"
+      "target": "depot_a"
     },
     {
       "id": "t5",
       "uas": "cf233",
       "action": "dropoff",
-      "parcel": "p4"
+      "parcel": "p2"
     },
     {
       "id": "t6",
@@ -39,18 +39,21 @@
     },
     {
       "id": "t7",
-      "uas": "cf238",
-      "action": "takeoff"
+      "uas": "cf235",
+      "action": "takeoff",
+      "after": [
+        "t5"
+      ]
     },
     {
       "id": "t8",
-      "uas": "cf238",
+      "uas": "cf235",
       "action": "inspect",
-      "target": "antenna_mast"
+      "target": "solar_roof"
     },
     {
       "id": "t9",
-      "uas": "cf238",
+      "uas": "cf235",
       "action": "land"
     }
   ]

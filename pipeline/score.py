@@ -67,9 +67,9 @@ def precedes(mission, a, b):
 
 def score_any(mission, exp_text, world):
     """The expected outcome may list alternatives separated by ' or '; the mission is correct if it matches one.
-    World v1: (correct, reason, allocation ratio). World v3: the same plus the share of sub-goals met."""
-    if world.get("version") == 3:
-        results = [score_v3(mission, parse_expected_v3(alt.strip()), world) for alt in exp_text.split(" or ")]
+    World v1: (correct, reason, allocation ratio). World v2: the same plus the share of sub-goals met."""
+    if world.get("version") == 2:
+        results = [score_v2(mission, parse_expected_v2(alt.strip()), world) for alt in exp_text.split(" or ")]
         good = [r for r in results if r[0]]
         return good[0] if good else max(results, key=lambda r: r[3])
     results = [score(mission, parse_expected(alt.strip()), world) for alt in exp_text.split(" or ")]
@@ -148,7 +148,7 @@ def score(mission, exp, world):
         drone_b = next(t["uas"] for t in tasks if t.get("parcel") == p_b)
         drone_a = next(t["uas"] for t in tasks if t.get("parcel") == p_a)
         # different drones: B's drone may only take off after A's drop-off; the SAME drone doing both: B's pickup
-        # must come after A's drop-off (as in score_v3; before 6 Dec 2026 a one-drone "then" was scored wrong)
+        # must come after A's drop-off (as in score_v2; before 6 Dec 2026 a one-drone "then" was scored wrong)
         b_start = first_task.get(drone_b) if drone_b != drone_a or exp["relation"] != "then" else \
             next(t["id"] for t in tasks if t.get("action") == "pickup" and t.get("parcel") == p_b)
         waits = precedes(mission, dropoff_task[p_a], b_start) if b_start else False
@@ -183,12 +183,12 @@ def best_distance(deliveries, world):
     return best
 
 
-# ============================================================================ world v3 (5 Dec 2026)
-# Scoring for world v3: deliveries AND inspections, partial credit (share of sub-goals met), and the allocation
+# ============================================================================ world v2 (5 Dec 2026)
+# Scoring for world v2: deliveries AND inspections, partial credit (share of sub-goals met), and the allocation
 # compared with the best assignment and with the simple rule "nearest suitable drone" (RQ3).
 # World v1 is scored by score() above, unchanged, so eval-v1 stays reproducible.
 
-def parse_expected_v3(exp):
+def parse_expected_v2(exp):
     if exp == "refuse":
         return {"refuse": True}
     hold = re.search(r"\+hold(\d+)", exp)
@@ -274,8 +274,8 @@ def nearest_rule(items, world):
     return total
 
 
-def score_v3(mission, exp, world):
-    """(correct, reason, allocation ratio, share of sub-goals met) for world v3."""
+def score_v2(mission, exp, world):
+    """(correct, reason, allocation ratio, share of sub-goals met) for world v2."""
     import geometry
     tasks = mission.get("tasks", [])
     by_system = str(mission.get("reasoning", "")).startswith("Refused by the system")

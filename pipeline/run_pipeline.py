@@ -55,7 +55,7 @@ def main():
     import planner4d                                 # noqa: E402  (Task 5)
     world = json.loads(Path(args.world).read_text())
     from check_missions import load_schema
-    schema = load_schema(world)                     # world v3: mission language v0.2 with inspect
+    schema = load_schema(world)                     # world v2: mission language v0.2 with inspect
     try:
         requests.get(f"{gm.OLLAMA}/api/version", timeout=3)
     except requests.RequestException:
@@ -66,7 +66,7 @@ def main():
     # ---- stage 1+2: LLM writes the mission, validators check it, errors go back (fail closed)
     print(f"\n[1-2] LLM + validators (max. {args.correct} correction rounds)")
     llm_args = argparse.Namespace(prompt=gm.default_prompt(world), model=args.model, no_format=False, think=False, temperature=0.0,
-                                  seed=42, ctx=4096, correct=args.correct, feedback="all", tag="pipeline")
+                                  seed=42, ctx=gm.default_ctx(world), correct=args.correct, feedback="all", tag="pipeline")
     t = time.time()
     result, mission = gm.run_one(args.request, llm_args, world, schema)
     gm.log_row(result)

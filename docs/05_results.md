@@ -108,17 +108,18 @@ Paired comparison LLM only → k = 3: 8 requests became correct, none became wro
 - The intervals are wide (about ±10–20 percentage points).
 - The unsafe-pass check is independent code, but it uses the same limits from `world.json` that the validators enforce.
 
-## Eval-v3: world v3 (6 Dec 2026, preliminary)
+## World v2, first run (6 Dec 2026, prompt v3.3)
 
-qwen3:4b, prompt v3.3, temperature 0, seed 42, context 4,096; one run per set. Setup and test sets:
-[06_world_v3.md](06_world_v3.md). Reports: `pipeline/results/eval_eval-v3*.md`.
+qwen3:4b, prompt v3.3, temperature 0, seed 42, context 4,096, no answer-length limit; one run per set, done under
+the earlier name "world v3". Setup and test sets: [06_world_v2.md](06_world_v2.md). Reports:
+`pipeline/results/eval_eval-v2-run1*.md`. Preliminary: the fixes below (prompt v3.4) need a new run.
 
 | Run | Requests | LLM only | Validators k=0 | Validators k=3 | Allocator k=0 | Unsafe pass (LLM only) | False refusals (k=3) |
 |---|---|---|---|---|---|---|---|
-| eval-v3 (main) | 50 of 51 | 66 % (52–78) | 78 % (65–87) | 84 % (71–92) | 90 % (79–96) | 12/50 | 8/35 |
-| eval-v3-new (held-out) | 17 | 53 % (31–74) | 71 % (47–87) | 76 % (53–90) | 82 % (59–94) | 6/17 | 3/11 |
-| eval-v3-alloc (allocator every round) | 51 | 76 % (63–86) | 88 % (77–94) | 88 % (77–94) | – | 6/51 | 4/36 |
-| eval-v3-alloc-new | 17 | 71 % (47–87) | 88 % (66–97) | 88 % (66–97) | – | 4/17 | 2/11 |
+| Main set | 50 of 51 | 66 % (52–78) | 78 % (65–87) | 84 % (71–92) | 90 % (79–96) | 12/50 | 8/35 |
+| Held-out set | 17 | 53 % (31–74) | 71 % (47–87) | 76 % (53–90) | 82 % (59–94) | 6/17 | 3/11 |
+| Main set, allocator every round | 51 | 76 % (63–86) | 88 % (77–94) | 88 % (77–94) | – | 6/51 | 4/36 |
+| Held-out, allocator every round | 17 | 71 % (47–87) | 88 % (66–97) | 88 % (66–97) | – | 4/17 | 2/11 |
 
 With validators no unsafe mission passed in any run or setting. Paired on the main set: LLM only → validators k=3,
 9 requests became correct and none wrong (exact McNemar p = 0.004); validators k=0 → allocator k=0, 6 became
@@ -147,4 +148,15 @@ with up to 3 rounds). All 8 wrong answers of the main run at k=3 are refusals of
 **Caution:** the runs with and without `--allocator` are separate model calls, and some first answers differ between
 them although temperature is 0 and the seed fixed. Settings are compared within one run (paired).
 
-Open points for prompt v3.4 (after the mid-term): [review_after_eval_v3.md](review_after_eval_v3.md).
+**Fixed after this run (rules version of 6 Dec 2026, prompt v3.4):**
+
+| Finding | Fix |
+|---|---|
+| L1 told the model to refuse when it flew to an inspection object (`goto water_tank`) or used a label (`ER`) | L1 now says "use inspect" or names the place id (`emergency`); both are false refusals caused by the message |
+| E1 hint listed several drones; the model kept its own | E1 names ONE replacement, the suitable drone with the shortest own route |
+| Q1 asked for "a land task" | Q1 gives the exact task to add and where |
+| Answers up to 3,755 tokens, one timeout | answers capped at 1,536 tokens; a cut-off answer gets its own message; context 6,144 for world v2 |
+| A failed call was left out of the report (50 of 51) | it now counts as a refusal and is reported |
+| Prompt | v3.4 = v3.3 + two naming rules (place names only; never goto an inspection object) |
+
+Details and the reasoning behind each fix: [review_first_run_world_v2.md](review_first_run_world_v2.md).

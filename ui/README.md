@@ -21,7 +21,7 @@ panel keeps running and can be stopped later from the panel or from its terminal
 
 ## Simulator tab
 
-- **Scene:** world 1 (the default `crazyflie.wbt` from git) or the world v3 campus (`crazyflie_campus.wbt` copied over
+- **Scene:** world 1 (the default `crazyflie.wbt` from git) or the world v2 campus (`crazyflie_campus.wbt` copied over
   it). The scene is switched when the simulator starts, never while it runs.
 - **Start / Stop:** runs the usual `start_dssim_docker.sh webots` (optionally `--headless`: no 3D window, faster) and
   stops it like Ctrl+C. Before starting, leftovers of an earlier run in `.runtime` are removed; if some belong to root,
@@ -34,7 +34,7 @@ panel keeps running and can be stopped later from the panel or from its terminal
 ## Mission tab
 
 1. Choose the world and type a request (or click an example).
-2. Options: correction rounds (0, 1, 3), drone choice by the LLM or by code (allocator, world v3 only), required
+2. Options: correction rounds (0, 1, 3), drone choice by the LLM or by code (allocator, world v2 only), required
    separation, paths by 4DPlanning or straight lines.
 3. **Plan mission:** the language model answers; every answer is checked by the validators, and the messages are
    shown round by round, as the model gets them. Then the mission per drone and the 4D plan: closest distance,

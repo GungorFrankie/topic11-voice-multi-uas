@@ -135,7 +135,7 @@ EXAMPLE_ANSWER = {
         {"id": "t6", "uas": "cf233", "action": "land"}]}
 
 
-# ---- prompt version 3 (5 Dec 2026): world v3 - inspections, capabilities, range, no-fly zones, priorities ----
+# ---- prompt version 3 (5 Dec 2026): world v2 - inspections, capabilities, range, no-fly zones, priorities ----
 ROLE_V3 = """You plan missions for the drone fleet (UAS) of a hospital campus: deliveries of small parcels and camera
 inspections of campus infrastructure. You receive the current state of the fleet and one request from the dispatcher.
 Answer with exactly ONE JSON object in the mission language below. No text before or after it."""
@@ -180,6 +180,13 @@ BEFORE YOU WRITE THE TASKS, CHECK: does every place and object exist and is it o
 job (carry or camera) and does its route fit its range? If any answer is no, "tasks" MUST be [].
 Your "tasks" must follow your own "reasoning". Keep "reasoning" to one or two short sentences."""
 
+# prompt v3.4 (6 Dec 2026): two clarifications after the first world v2 runs, where the model flew to an inspection
+# object with goto and called a place by its label ('ER'); the rest of the prompt is v3.3 unchanged
+RULES_V34_EXTRA = """NAMES
+- In "target" of goto use only the place NAME before the colon in the place list (e.g. "emergency"), never a label,
+  abbreviation or coordinates.
+- An inspection object is not a place: never goto it. Use {"action": "inspect", "target": "<object name>"}."""
+
 
 def world_state_text_v3(world):
     import geometry
@@ -223,11 +230,11 @@ def world_state_text_v3(world):
 
 
 def _example_file(name):
-    m = json.loads((HERE / "examples_v3" / "valid" / name).read_text())
+    m = json.loads((HERE / "examples_v2" / "valid" / name).read_text())
     return {k: v for k, v in m.items() if not k.startswith("_")}
 
 
-# prompt v3.3 (world v3): examples whose requests and jobs appear in no test set; the refusal does not depend on the state
+# prompts v3.3 and v3.4 (world v2): examples whose requests and jobs appear in no test set; the refusal does not depend on the state
 EXAMPLES_V33 = [
     ("Take the medicine to depot A. After it has arrived, inspect the solar panels.", "v6_ordered_delivery_then_inspection.json"),
     ("At the same time, bring the antibiotics to the lab and inspect the antenna mast.", "v7_parallel_delivery_and_inspection.json"),
@@ -235,19 +242,19 @@ EXAMPLES_V33 = [
 ]
 
 def default_prompt(world):
-    # world v1: prompt v2; world v3: prompt v3.3 (drones return to their start; ranges include the way back).
-    # Earlier prompt versions are in the git history.
-    return "v3.3" if world.get("version") == 3 else "v2"
+    # world v1: prompt v2; world v2 (campus): prompt v3.4 (= v3.3 + two naming rules). Prompt versions are numbered
+    # on their own, not by world. Earlier prompt versions are in the git history; v3.3 stays selectable.
+    return "v3.4" if world.get("version") == 2 else "v2"
 
 
 def example_requests(version):
     """Requests used as examples in a prompt version (to keep them out of every test set)."""
-    return [r for r, _ in EXAMPLES_V33] if version == "v3.3" else []
+    return [r for r, _ in EXAMPLES_V33] if version in ("v3.3", "v3.4") else []
 
 
 def build_messages(request, world, version="v2"):
-    if version == "v3.3":
-        system = "\n\n".join([ROLE_V3, RULES_V3, ALLOCATION_V3])
+    if version in ("v3.3", "v3.4"):
+        system = "\n\n".join([ROLE_V3, RULES_V3] + ([RULES_V34_EXTRA] if version == "v3.4" else []) + [ALLOCATION_V3])
         parts = [f"EXAMPLE {i}\nRequest: {req}\nAnswer: {json.dumps(_example_file(f))}"
                  for i, (req, f) in enumerate(EXAMPLES_V33, 1)]
         examples = "\n\n".join(parts) + "\n(The examples only show the format; plan the new request from the current state.)"
@@ -269,9 +276,19 @@ def build_messages(request, world, version="v2"):
 
 
 # ----------------------------------------------------------------------------- LLM call
-def ask_llm(messages, model, schema, use_format, think, temperature, seed, ctx):
+MAX_ANSWER = 1536      # tokens; a mission for 3-4 drones needs about 500-900. In the first world v2 runs (6 Dec 2026,
+                       # no limit) some answers ran to 3,755 tokens, overflowed the context and one call timed out.
+
+
+def default_ctx(world):
+    """Context window: world v1 prompt ~1,700 tokens -> 4,096; world v2 prompt ~2,400 tokens + a previous answer in a
+    correction round + the new answer -> 6,144."""
+    return 6144 if world.get("version") == 2 else 4096
+
+
+def ask_llm(messages, model, schema, use_format, think, temperature, seed, ctx, max_answer=MAX_ANSWER):
     body = {"model": model, "messages": messages, "stream": False, "keep_alive": "30m",
-            "options": {"temperature": temperature, "seed": seed, "num_ctx": ctx}}
+            "options": {"temperature": temperature, "seed": seed, "num_ctx": ctx, "num_predict": max_answer}}
     if os.environ.get("TOPIC11_NUM_GPU"):        # force N model layers onto the GPU (99 = all)
         body["options"]["num_gpu"] = int(os.environ["TOPIC11_NUM_GPU"])
     if use_format:
@@ -288,7 +305,8 @@ def ask_llm(messages, model, schema, use_format, think, temperature, seed, ctx):
     timing = {"wall_s": round(wall, 2), "load_s": round(ns("load_duration"), 2),
               "prompt_tokens": out.get("prompt_eval_count", 0), "answer_tokens": out.get("eval_count", 0),
               "generate_s": round(ns("eval_duration"), 2),
-              "tokens_per_s": round(out.get("eval_count", 0) / max(ns("eval_duration"), 1e-9), 1)}
+              "tokens_per_s": round(out.get("eval_count", 0) / max(ns("eval_duration"), 1e-9), 1),
+              "cut_off": out.get("done_reason") == "length"}
     return out["message"].get("content", ""), out["message"].get("thinking", ""), timing
 
 
@@ -339,7 +357,13 @@ def run_one(request, args, world, schema):
                 answer = json.dumps(mission)                  # the model sees its mission with the code's drones
             errors = validate(mission, world)
         except (ValueError, json.JSONDecodeError) as e:
-            mission, errors = None, [{"rule": "S0", "task": "", "message": f"the answer is not a JSON object ({e})."}]
+            if timing.get("cut_off"):                          # stopped at MAX_ANSWER tokens: say so, not "no JSON"
+                print(f"  round {rnd}: answer cut off at {timing['answer_tokens']} tokens")
+                msg = (f"your answer was cut off after {timing['answer_tokens']} tokens because it was too long. "
+                       f"Answer again with a \"reasoning\" of one sentence and only the tasks that are needed.")
+            else:
+                msg = f"the answer is not a JSON object ({e})."
+            mission, errors = None, [{"rule": "S0", "task": "", "message": msg}]
         if first_errors is None:
             first_errors = errors
         rounds_log.append(",".join(sorted({e["rule"] for e in errors})) or "ok")
@@ -347,7 +371,7 @@ def run_one(request, args, world, schema):
             break
         if rnd < args.correct:                                # send the errors back and ask again
             fb = errors[:1] if args.feedback == "first" else errors
-            # only the LATEST answer and its errors (6 Dec 2026): with the whole history, long world v3 missions
+            # only the LATEST answer and its errors (6 Dec 2026): with the whole history, long world v2 missions
             # could exceed the 4096-token context in rounds 2-3, and Ollama then drops the OLDEST message first -
             # the one with the fleet state and the request
             messages = base + [{"role": "assistant", "content": answer},
@@ -411,11 +435,12 @@ def main():
     ap.add_argument("--think", choices=["on", "off"], default="off", help="model thinking (default off, faster)")
     ap.add_argument("--temperature", type=float, default=0.0)
     ap.add_argument("--seed", type=int, default=42)
-    ap.add_argument("--ctx", type=int, default=4096, help="context window in tokens; smaller uses less GPU memory (prompt: world v1 ~1,700, world v3 ~2,300)")
+    ap.add_argument("--ctx", type=int, help="context window in tokens (default: 4096 for world v1, 6144 for world v2); "
+                    "smaller uses less GPU memory")
     ap.add_argument("--show-prompt", action="store_true")
-    ap.add_argument("--allocator", action="store_true", help="world v3: code chooses the drones (RQ3), the LLM the jobs")
-    ap.add_argument("--prompt", choices=["v1", "v2", "v3.3"], help="prompt version (v1 = first run on 15 Nov; "
-                    "default: v2 for world v1, v3.3 for world v3)")
+    ap.add_argument("--allocator", action="store_true", help="world v2: code chooses the drones (RQ3), the LLM the jobs")
+    ap.add_argument("--prompt", choices=["v1", "v2", "v3.3", "v3.4"], help="prompt version (v1 = first run on 15 Nov; "
+                    "default: v2 for world v1, v3.4 for world v2)")
     ap.add_argument("--tag", help="label for this run in the log, e.g. v2-qwen3-4b (default: the prompt version)")
     ap.add_argument("--fly", action="store_true", help="fly the mission if it is executable")
     ap.add_argument("--correct", type=int, default=0, help="Task 4: max. correction rounds with validator feedback (0 = off)")
@@ -426,8 +451,9 @@ def main():
     from check_missions import load_schema
     schema = load_schema(world)
     args.prompt = args.prompt or default_prompt(world)
-    if args.prompt.startswith("v3") != (world.get("version") == 3):
-        ap.error("prompts v3.x belong to world v3, prompts v1/v2 to world v1")
+    args.ctx = args.ctx or default_ctx(world)
+    if args.prompt.startswith("v3") != (world.get("version") == 2):
+        ap.error("prompts v3.x belong to world v2, prompts v1/v2 to world v1")
 
     if args.show_prompt:
         for m in build_messages(args.request or "<request>", world, args.prompt):
@@ -462,9 +488,9 @@ def main():
         if mission:
             show(mission)
         print(f"  -> {result.get('outcome', 'failed').upper()}" + (f": {result['problems'][:200]}" if result.get("problems") else ""))
-        if args.fly and world.get("version") == 3:
-            print("  --fly uses the altitude-layer executor (world v1 only). For world v3 fly with the 4D compiler:\n"
-                  "  python3 run_pipeline.py \"<request>\" --world world_v3.json --fly")
+        if args.fly and world.get("version") == 2:
+            print("  --fly uses the altitude-layer executor (world v1 only). For world v2 fly with the 4D compiler:\n"
+                  "  python3 run_pipeline.py \"<request>\" --world world_v2.json --fly")
         elif args.fly and result.get("executable") and len(requests_list) == 1:
             import subprocess
             subprocess.run([sys.executable, str(HERE / "fly_mission.py"), str(HERE / result["file"]), "--world", args.world])

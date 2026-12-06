@@ -1,7 +1,7 @@
 {
-  "_comment": "World model v3 (6 Dec 2026): the hospital campus as built in the Webots scene crazyflie_campus.wbt (simulator repository). The eight drones stand in a rectangle of 2 rows x 4 columns (x = -0.9, -0.3, 0.3, 0.9 m; y = 0.9 m for cf231-cf234, y = 0.0 m for cf235-cf238); four buildings are obstacles. Drone start positions, buildings, places, parcels, inspection objects and no-fly zones are test values chosen by the team, as are capabilities, battery levels and the battery model. World v1 (world.json) stays unchanged as the baseline.",
-  "version": 3,
-  "schema": "mission_schema_v3.json",
+  "_comment": "World model v2 (6 Dec 2026): the hospital campus as built in the Webots scene crazyflie_campus.wbt (simulator repository). The eight drones stand in a rectangle of 2 rows x 4 columns (x = -0.9, -0.3, 0.3, 0.9 m; y = 0.9 m for cf231-cf234, y = 0.0 m for cf235-cf238); four buildings are obstacles. Drone start positions, buildings, places, parcels, inspection objects and no-fly zones are test values chosen by the team, as are capabilities, battery levels and the battery model. World v1 (world.json) stays unchanged as the baseline.",
+  "version": 2,
+  "schema": "mission_schema_v2.json",
   "limits": {
     "reserve_pct": 20,
     "return_to_start": true,

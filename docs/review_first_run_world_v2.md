@@ -1,7 +1,9 @@
-# Review after the world v3 runs: rules and prompts
+# Review after the world v2 runs: rules and prompts
 
-Open points to examine once `eval-v3`, `eval-v3-new`, `eval-v3-alloc` and `eval-v3-alloc-new` have finished.
-Nothing here is changed before then, so all four runs use the same rules and prompt (v3.3).
+The first world v2 run (6 Dec 2026, prompt v3.3; done under the earlier name "world v3", reports
+`pipeline/results/eval_eval-v2-run1*.md`) and what was changed afterwards. **Status:** the fixes listed in
+[05_results.md](05_results.md#world-v2-first-run-6-dec-2026-prompt-v33) are done (prompt v3.4, rules of 6 Dec 2026);
+all sets are run again with them and reported separately.
 
 ## 1 · Model keeps a drone despite the E1 hint (noted 6 Dec 2026)
 
@@ -19,19 +21,19 @@ Questions:
    threshold as in world 1? Note: a start threshold alone accepts routes a drone cannot finish.
 2. **Message:** does the E1 message make the fix obvious enough? Options: put the suggested drone first ("Replace
    cf237 by cf235"), shorten the numbers, or name only the single best drone.
-3. **Prompt:** does prompt v3.3 show the model clearly that the range in metres already includes the way back?
+3. **Prompt:** did prompt v3.3 show the model clearly that the range in metres already includes the way back?
    Is the per-drone range in the state easy to compare with the route length?
 4. **Default drone choice:** make the allocator the default in the panel and in `run_pipeline.py`, keeping the
    LLM-only choice as the comparison setting for RQ3?
 
-## 2 · Findings from the four runs (6 Dec 2026)
+## 2 · Findings from the four runs
 
 | Run | Requests | LLM only | Validators k=3 | Allocator | Unsafe pass (LLM only → with validators) | False refusals at k=3 |
 |---|---|---|---|---|---|---|
-| eval-v3 | 50 of 51 (no. 25 timed out) | 66 % (52–78) | 84 % (71–92) | k=0: 90 % (79–96) | 12/50 → 0 | 8/35 |
-| eval-v3-new | 17 | 53 % (31–74) | 76 % (53–90) | k=0: 82 % (59–94) | 6/17 → 0 | 3/11 |
-| eval-v3-alloc | 51 | 76 % (63–86) | 88 % (77–94) | every round | 6/51 → 0 | 4/36 |
-| eval-v3-alloc-new | 17 | 71 % (47–87) | 88 % (66–97) | every round | 4/17 → 0 | 2/11 |
+| Main set | 50 of 51 (no. 25 timed out) | 66 % (52–78) | 84 % (71–92) | k=0: 90 % (79–96) | 12/50 → 0 | 8/35 |
+| Held-out set | 17 | 53 % (31–74) | 76 % (53–90) | k=0: 82 % (59–94) | 6/17 → 0 | 3/11 |
+| Main, allocator every round | 51 | 76 % (63–86) | 88 % (77–94) | every round | 6/51 → 0 | 4/36 |
+| Held-out, allocator every round | 17 | 71 % (47–87) | 88 % (66–97) | every round | 4/17 → 0 | 2/11 |
 
 Paired: LLM only → k=3 p = 0.004 (main set); validators k=0 → allocator k=0 p = 0.031 (main set).
 

@@ -1,5 +1,7 @@
 # Evaluation eval-v3-new
 
+> First run of world v2, 6 Dec 2026, done under the earlier name *world v3* (tag `eval-v3-new`, test sets then named `commands_eval_v3*.txt`), prompt v3.3, before the fixes of prompt v3.4. Data unchanged.
+
 06 Dec 2026 06:35 · model qwen3:4b · prompt v3.3 · temperature 0 · 17 of 17 requests · test set `commands_eval_v3_new.txt`
 
 One run per request with up to 3 correction rounds; all settings are read from the same answers (paired). *Unsafe pass* is checked independently of `validators.py`.
