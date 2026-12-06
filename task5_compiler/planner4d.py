@@ -20,6 +20,7 @@ no-fly zones with that window. The own check also tests every cell against obsta
 World v1 has none of these, so it is compiled exactly as before.
 Return to start (6 Dec 2026): if the world says return_to_start, every drone flies back to its start position
 before it lands; the return is an ordinary leg, planned and checked like all others.
+Buildings (world v3, 6 Dec 2026): 'buildings' in the world file are obstacles up to their height, like inspection objects.
 
 Run:
     python3 planner4d.py ../pipeline/examples/valid/v2_two_deliveries_then.json \
@@ -133,7 +134,7 @@ def build_program(mission, world, grid, steps):
 
 
 def airspace(world, grid, dt):
-    """Cells the drones must not enter: obstacles (inspection objects, zones closed at all times) and
+    """Cells the drones must not enter: obstacles (inspection objects, buildings, zones closed at all times) and
     time-limited zones as (cells, first step, end step). World v1 has neither."""
     def cells_in(x_min, x_max, y_min, y_max, z_top):
         i0, i1 = math.ceil((x_min - HALL["xmin"]) / grid.res - 1e-9), math.floor((x_max - HALL["xmin"]) / grid.res + 1e-9)
@@ -142,7 +143,7 @@ def airspace(world, grid, dt):
         return {(i, j, k) for i in range(max(0, i0), min(grid.nx - 1, i1) + 1)
                 for j in range(max(0, j0), min(grid.ny - 1, j1) + 1) for k in range(0, k1 + 1)}
     obstacles, timed = set(), []
-    for o in world.get("inspection_objects", []):
+    for o in world.get("inspection_objects", []) + world.get("buildings", []):
         dx, dy = o.get("size_m", (0.0, 0.0))
         obstacles |= cells_in(o["x"] - dx / 2, o["x"] + dx / 2, o["y"] - dy / 2, o["y"] + dy / 2, o["height_m"])
     for z in world.get("no_fly_zones", []):
@@ -402,6 +403,10 @@ def plot(result, out_png, world):
         a.add_patch(plt.Rectangle((z["x_min"], z["y_min"]), z["x_max"] - z["x_min"], z["y_max"] - z["y_min"],
                                   color="red", alpha=0.15 if z.get("closed") == "always" else 0.08))
         a.annotate(z["name"], (z["x_min"], z["y_min"]), fontsize=7, color="red")
+    for bld in world.get("buildings", []):
+        dx, dy = bld["size_m"]
+        a.add_patch(plt.Rectangle((bld["x"] - dx / 2, bld["y"] - dy / 2), dx, dy, color="0.45", alpha=0.6))
+        a.annotate(f"{bld['name']} {bld['height_m']} m", (bld["x"], bld["y"]), fontsize=7, ha="center")
     for o in world.get("inspection_objects", []):
         a.plot(o["x"], o["y"], "^", color="0.3", markersize=8)
         a.annotate(o["name"], (o["x"], o["y"]), textcoords="offset points", xytext=(6, -10), fontsize=8)

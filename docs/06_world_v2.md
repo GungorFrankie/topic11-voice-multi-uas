@@ -226,3 +226,27 @@ python3 run_eval.py --world world_v2.json --tests commands_eval_v2_new.txt --all
   pattern, a route past the helipad area, a "then" mission).
 - Spoken versions of the requests (RQ1) and runs with 2 and 4 drones (RQ4).
 - Sequences where one request changes the state for the next (the current dynamic tests set the state per request).
+
+## World v3: the Webots campus scene (6 Dec 2026)
+
+`pipeline/world_v3.json` is world v2 with the layout of the Webots scene `crazyflie_campus.wbt` in the simulator
+repository (FEDT-Bigrid-UAS-topic11, `cps.asset.crazyflie/simulation/ds-crazyflies-ext/`). World v1 and world v2 and
+their results are unchanged.
+
+- **Helipads:** every drone parks on its own 0.2 m × 0.2 m pad; all eight in one row at y = 0.9 m, x = −1.8 … 1.7 m,
+  0.5 m apart (cf231 west … cf238 east).
+- **Buildings** (`"buildings"`, obstacles with collision geometry in Webots, up to their height in the planner):
+
+  | Building | Centre (x, y) [m] | Footprint [m] | Height [m] |
+  |---|---|---|---|
+  | main_hospital | (0.0, −1.0) | 0.6 × 0.35 | 1.3 |
+  | pharmacy_building | (0.95, 1.65) | 0.3 × 0.3 | 1.1 |
+  | laboratory_building | (−1.1, −0.75) | 0.3 × 0.3 | 0.9 |
+  | emergency_building | (1.0, −1.05) | 0.35 × 0.3 | 0.7 |
+
+- **Inspection objects** are also solid in the scene (they were already obstacles in the planner).
+- **Planner:** `planner4d.py` adds `buildings` to the obstacles of the 4DPlanning map and of its own airspace check.
+- **Checked:** no pad, place or camera position lies in an obstacle; every place and inspection start is reachable from
+  every pad at cruise height; 12 of 88 straight pad-to-target lines cross a building, so those routes need 4DPlanning.
+- The test sets were written for world v2: with the new start positions, routes and battery margins change, so the
+  expected outcomes must be checked before an evaluation with `--world world_v3.json`.
