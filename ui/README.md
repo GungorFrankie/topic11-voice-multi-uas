@@ -3,25 +3,31 @@
 A local program to run the pipeline without typing commands: start the simulator, plan a mission from a typed
 request, preview it and fly it with a live map, and run and compare evaluations.
 
-## As a desktop program (Windows + WSL)
+![Mission tab: a planned two-drone mission flying in Webots, with the plan on the map](../figures/panel_mission.png)
 
-Once, in WSL:
+## Desktop icon
+
+Once, from the repository:
 
 ```bash
-cd ~/topic11-voice-multi-uas
 bash ui/install_desktop.sh
 ```
 
-This creates **Topic 11 Mission Planner** on the Windows desktop and in the Start menu (files in
-`%LOCALAPPDATA%\Topic11Panel`). A double-click starts the panel in a hidden WSL process (and Ollama if it is not
-running), then opens it as a Chrome app window: its own window and taskbar icon, no tabs. A second double-click only
-opens the window again. Closing the window does not stop the panel or anything it runs; the **Quit** button in the
-header stops the panel (refused while an evaluation, a flight or a simulator started from the panel is running,
-because WSL could stop them when the panel's session ends). The panel's own output goes to `ui/logs/panel.log`.
-If the panel does not answer within 45 s, the icon shows the end of that log in a message box; the launcher's own
-log is `%LOCALAPPDATA%\Topic11Panel\launch.log`. To see an error directly: `bash ui/windows/start_panel.sh` in WSL.
+| | Windows (WSL) | Linux |
+|---|---|---|
+| Creates | **Topic 11 Mission Planner** on the Windows desktop and in the Start menu | the same entry in the applications menu and on the desktop |
+| Files | `ui/windows/` (copied to `%LOCALAPPDATA%\Topic11Panel`) | `ui/linux/` |
+| Opens the panel in | a Chrome app window (own window and taskbar icon, no tabs); default browser without Chrome | Chrome or Chromium app window; default browser otherwise |
 
-From a terminal it still works as before:
+A double-click starts the panel in the background with `ui/start_panel.sh` (and Ollama, if it is not running), then
+opens the window. When the panel is already running, it only opens the window. Closing the window does not stop the
+panel or anything it runs. The **Quit** button in the header stops the panel; it refuses while an evaluation, a
+flight or a simulator started from the panel is still running, because on Windows WSL can stop them once the panel
+is gone. The panel's output goes to `ui/logs/panel.log`. If the panel does not answer within 45 s, the icon shows the
+end of that log; on Windows the launcher also writes `%LOCALAPPDATA%\Topic11Panel\launch.log`. To see an error
+directly, run `bash ui/start_panel.sh` in a terminal.
+
+## From a terminal
 
 ```bash
 cd ~/topic11-voice-multi-uas
@@ -69,11 +75,13 @@ Everything is logged as on the command line: `pipeline/logs/llm_runs.csv`, `pipe
 
 ## Evaluation tab
 
+![Evaluation tab: two reports of the first world v2 run compared side by side](../figures/panel_evaluation.png)
+
 - **Runs to start:** world, test set, allocator (world v2), tag and, if needed, a smaller context window. Runs are
   collected in a queue; the preset fills it with world 1 and all four world v2 runs under one label
   (`eval-v1-<label>`, `eval-v2-<label>`, `eval-v2-new-<label>`, `eval-v2-alloc-<label>`, `eval-v2-alloc-new-<label>`).
-- **Start queue** runs them one after another as one detached process (as the `nohup` command in the main README);
-  it keeps running when the window or the panel is closed. Output: `ui/logs/eval_queue_<time>.log`.
+- **Start queue** runs them one after another as one background process; it keeps running when the window or
+  the panel is closed. Output: `ui/logs/eval_queue_<time>.log`.
 - **Progress:** state and progress per run, the current request, an estimate of the time left, the end of the log.
   While a queue runs, *Plan mission* is locked: both would use the same Ollama, and the run's times would be wrong.
 - **Stop running queue** stops it; starting the same runs again later continues where they stopped (`run_eval.py`

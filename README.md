@@ -3,10 +3,14 @@
 Research Task in Air Transport and Logistics · Topic 11 · TU Dresden, Chair of Air Transport Technology and Logistics  
 Team: Hüseyin Güngör, İlke Kök, Kshitij Virendra Mahajani · Supervisor: Tianxiong Zhang, M.Sc. · Winter term 2026/27
 
-We are building a pipeline that turns a delivery request into missions for several small drones (UAS) and
-flies them in the chair's Webots simulator. A local LLM writes the mission, rule-based validators check it and
-send errors back for correction, and a mission compiler turns it into time-separated (4D) flight paths.
-Speech input is planned for January 2027.
+A request such as *"Bring the blood sample to the lab and the medicine to the hospital at the same time"* is turned
+into missions for several small drones (Crazyflies), which then fly them in the chair's Webots simulator. A local
+language model writes the mission, rule-based validators check it and send errors back for correction, and a
+mission compiler turns it into time-separated (4D) flight paths. Speech input follows in January 2027.
+
+![Control panel: a request planned as a two-drone mission and flown in Webots](figures/panel_mission.png)
+
+## How it works
 
 ```
  spoken request ─► speech-to-text ─► local LLM ─► Mission JSON ─► validators ─► 4D compiler ─► Webots
@@ -16,161 +20,161 @@ Speech input is planned for January 2027.
                                                      Task 7: evaluation of the whole chain
 ```
 
-## Status (5 December 2026)
+1. **The model only translates.** `qwen3:4b` runs locally with Ollama and writes the mission in a fixed JSON
+   format. Everything after that is ordinary code: the validators check it, and the compiler computes the paths.
+2. **Fail closed.** A mission that is still invalid after the last correction round is refused, never flown.
+3. **Separation is checked by us.** The paths come from the 4D planner [4DPlanning](https://github.com/amathsow/4DPlanning);
+   our compiler checks the distance between all drones again and delays a drone where needed.
+4. **Repeatable runs.** Temperature 0 and a fixed seed; every model call is logged with prompt, answer, tokens,
+   time and the validator errors of each round (`pipeline/logs/`, not committed).
 
-| Task (topic sheet) | Status | Where |
+## Installation
+
+Needed: Windows 11 with WSL2 (Ubuntu 24.04) or Ubuntu 22.04/24.04, an NVIDIA graphics card with at least 4 GB,
+about 25 GB of disk space and 1–2 hours, mostly for downloads. The full guide, with a check after every step and a
+troubleshooting table, is **[SETUP.md](SETUP.md)**. In short:
+
+| Step | What | Command (in Ubuntu) |
 |---|---|---|
-| 1 Simulation setup | Done: eight Crazyflies in Webots, first three-drone flight | [`task1_simulation/`](task1_simulation/), [docs/01_setup.md](docs/01_setup.md) |
-| 2 Mission language | Done (schema v0.1): six actions, `after` ordering, refusal; 21 example missions | [docs/02_mission_language.md](docs/02_mission_language.md) |
-| 3 Local LLM | Done: `qwen3:4b` via Ollama, two prompt versions, first test on 8 requests | [docs/03_llm_generation.md](docs/03_llm_generation.md) |
-| 4 Validators and correction | Done: 10 rule groups, correction loop, fail closed | [docs/04_validators.md](docs/04_validators.md) |
-| 5 Mission compiler (4D) | 4DPlanning + own separation check and delay repair; world v2: inspections, buildings, no-fly zones, return to start. Webots: two world v1 flights; campus scene for world v2 ready | [`task5_compiler/`](task5_compiler/README.md) |
-| 6 Speech-to-text | Not started (planned for January 2027) | – |
-| 7 Evaluation | eval-v1 (25 requests, world v1); world v2 first run (51 + 17 requests, allocation baselines, prompt v3.3; preliminary); re-run with the fixes of prompt v3.4 pending. Not yet covered: UAS counts, execution success over a flight subset, spoken requests | [docs/05_results.md](docs/05_results.md) |
+| 1–3 | WSL2, NVIDIA driver (on Windows), Docker | see [SETUP.md](SETUP.md#step-1--ubuntu-on-windows-wsl2) |
+| 4 | Simulator: Webots + ROS 2 with eight Crazyflies (Docker image, built once) | `git clone https://github.com/GungorFrankie/FEDT-Bigrid-UAS-topic11.git ~/FEDT-Bigrid-UAS` and the build command in SETUP.md |
+| 5 | Language model | `curl -fsSL https://ollama.com/install.sh \| sh` and `ollama pull qwen3:4b` |
+| 6 | This repository | `git clone https://github.com/GungorFrankie/topic11-voice-multi-uas.git ~/topic11-voice-multi-uas` and `sudo apt install -y python3-requests python3-jsonschema python3-matplotlib` |
+| 7 | 4D planner | `bash scripts/install_4dplanning.sh` |
+| 8 | Check everything | `bash scripts/check_setup.sh` |
+| 9 | **Desktop icon** | `bash ui/install_desktop.sh` |
 
-### Deliverables
+Step 9 puts **Topic 11 Mission Planner** on the desktop (on Windows also in the Start menu). A double-click starts
+everything that is needed in the background and opens the control panel in its own window.
 
-| Deliverable (topic sheet) | Status |
-|---|---|
-| Code repository | This repository |
-| Demo video of the whole pipeline | Not yet in the repository |
-| Research paper (10–12 pages, ≥ 20 references, PDF in OPAL) | Not started; [docs/references.md](docs/references.md) has 10 entries so far |
-| Initial presentation | [`presentations/2026-11-17_initial/`](presentations/) |
-| Mid-term presentation (8 Dec 2026) | In preparation |
-| Final presentation (5 Feb 2027) | Open |
+Only want to try the code? Steps 6 and 8 are enough: the offline checks and the stand-ins for the simulator and
+the model in [`tests/mocks/`](tests/mocks/) run on any computer, without GPU.
 
-## Research questions (draft from the initial presentation)
+## Using it
 
-Main question: can a local LLM turn spoken requests into safe, executable missions for several UAS, and how
-much do external validators with automatic correction help?
+**Control panel** (desktop icon, or `python3 ui/panel.py` and http://localhost:8600), three tabs:
 
-| | Sub-question | Main metric |
-|---|---|---|
-| RQ1 | How often is the generated mission correct? | Mission generation accuracy |
-| RQ2 | How much do validator feedback and correction improve this? | Accuracy and unsafe missions passed, with vs. without validators |
-| RQ3 | How good are drone choice and task order compared with a baseline? | Task allocation quality |
-| RQ4 | How do success and latency change with the number of UAS? | Execution success rate, end-to-end latency |
+- **Simulator:** choose world 1 or the world v2 campus, start and stop Webots (optionally without the 3D window),
+  see all eight drones.
+- **Mission:** type a request, follow the model's answers and the validator messages round by round, see the
+  mission and the 4D plan, play the plan on a map, fly it in Webots with live positions.
+- **Evaluation:** queue evaluation runs, follow their progress, read the reports and compare two side by side.
 
-The questions and metrics are being refined with the supervisor for the mid-term presentation.
+Details: [ui/README.md](ui/README.md).
 
-## Preliminary results
-
-All numbers come from small tests with one model (`qwen3:4b`) on one laptop GPU (GTX 1650 Ti, 4 GB) and one
-test world per run. They show that the pipeline works; most are not yet statistically meaningful.
-
-- **Tasks 3–4 (8 requests, 15 Nov 2026):** correct missions went from 3/8 (prompt v1) to 4/8 (prompt v2) to 6/8
-  (prompt v2 with validators and up to 3 correction rounds). With validators, no unsafe mission was accepted
-  (without: 3 and 2). The correction rounds raised the mean time per request from 37 s to 93 s.
-  Details: [docs/05_results.md](docs/05_results.md).
-- **Evaluation set, first run (25 requests, 5 Dec 2026):** LLM only 16/25 correct with 8 unsafe missions passed;
-  validators without correction 23/25 with none passed; validators with up to 3 correction rounds 24/25 with none
-  passed (paired McNemar test against LLM only: p = 0.008). Most of the gain came from refusing invalid missions;
-  correction turned only two invalid answers into valid missions. The remaining error is a request for a parcel
-  that does not exist ("insulin"), which the model answered with a mission that passed the validators.
-- **World v2, first run (51 + 17 requests, 6 Dec 2026, prompt v3.3, preliminary):** main set LLM only 66 % correct with
-  12 unsafe missions passed; validators with up to 3 rounds 84 % with none passed (p = 0.004); drones chosen by code
-  (allocator) 90 % (p = 0.031 against validators alone). The model chose the best drones in 13 of 28 valid missions,
-  the allocator in 28 of 30. Cost: 8 of 35 possible requests refused, mostly because the model repeats the same error
-  in every round; these are addressed in prompt v3.4. Held-out set: same direction. Details: [docs/05_results.md](docs/05_results.md#world-v2-first-run-6-dec-2026-prompt-v33).
-- **Task 5 (20 Nov 2026, Webots):**
-
-  | Run | Planned closest distance | Flown closest distance | Behind schedule | Tracking error mean / max |
-  |---|---|---|---|---|
-  | Two drones crossing at the same time (0.4 m required) | 0.60 m | 0.71 m | 0.00 s | 0.09 m / 0.41 m |
-  | Whole chain: request → LLM → validators → compiler → flight | 1.00 m | 1.00 m | 0.00 s | 0.11 m / 0.42 m |
-
-- **Latency:** request to flyable plan took 112–143 s in the whole-chain runs. Almost all of it is the LLM. The
-  compiler took under 0.3 s. The model ran about 82 % on the GPU and 18 % on the CPU, and Webots ran at the same time.
-- **4DPlanning:** we found two problems in the planner's output, described with minimal examples in
-  [task5_compiler/README.md](task5_compiler/README.md):
-  - It can report "0 colliding pairs" while two drones share a cell, so the compiler checks separation itself.
-  - It writes paths in absolute time; read as relative paths, later legs wait twice.
-
-
-Limits: small test sets written by the team (8 and 25 requests evaluated so far), a single model and seed, simplified Webots motion (not the real firmware), a dummy battery
-value from the simulator, and no speech input yet.
-
-## Setup
-
-Full guide from a fresh Windows (WSL2) or Ubuntu computer: **[SETUP.md](SETUP.md)**. It covers Docker, the
-simulator, Ollama, 4DPlanning and the Python packages. `bash scripts/check_setup.sh` shows what is still
-missing. The scripts and the test stand-ins in [`tests/mocks/`](tests/mocks/) also run without simulator or GPU.
-
-## Usage
-
-**Control panel:** `bash ui/install_desktop.sh` once creates a Windows desktop icon (Chrome app window); or run `python3 ui/panel.py` and open http://localhost:8600. Simulator tab: choose
-world 1 or the world v2 campus scene, start and stop Webots (optionally without the 3D window), see all eight drones.
-Mission tab: type a request, follow the model's answers and the validator messages round by round, see the mission
-and the 4D plan, preview the plan on a top-down map, and fly it with live drone positions. Evaluation tab: queue `run_eval.py` runs, follow them, read and compare the reports. It calls the same code as
-the commands below and logs to the same files. Options: `--sim DIR`, `--planner PATH`, `--port 8600`. Details:
-[ui/README.md](ui/README.md).
-
-
-Run from `pipeline/`:
+**Command line**, from `pipeline/` (the panel calls the same code and writes the same logs):
 
 ```bash
-# Offline checks (no simulator, no LLM)
-python3 check_missions.py                 # example missions against the schema
-python3 validators.py --examples          # example missions against the validators
+python3 check_missions.py                 # example missions against the schema (offline)
+python3 validators.py --examples          # example missions against the validators (offline)
 
-# Fly a hand-written mission (simulator running)
-python3 fly_mission.py examples/valid/v2_two_deliveries_then.json
-
-# LLM writes a mission, with up to 3 correction rounds (Ollama running)
+# Model writes a mission, with up to 3 correction rounds (Ollama running)
 python3 generate_mission.py "Bring the blood sample to the hospital." --correct 3
 
-# Whole chain: request -> LLM -> validators -> 4D compiler -> flight (Ollama, simulator, 4DPlanning)
+# Whole chain: request -> model -> validators -> 4D compiler -> flight (Ollama, simulator, 4DPlanning)
 python3 run_pipeline.py "Bring the blood sample to the lab and the medicine to the hospital at the same time." --fly
 
-# Small test set (8 requests), then score it
-python3 generate_mission.py --batch commands.txt --correct 3 --tag v2-c3
-python3 score.py --tag v2-c3
-
-# Evaluation set (25 requests): LLM only vs. validators with 0/1/3 correction rounds; 1-2 h, no simulator
-python3 run_eval.py --tag eval-v1         # report: results/eval_eval-v1.md
-
-# World v2 (campus, inspections, buildings): 51 requests, prompt v3.4; about 1 h
-python3 run_eval.py --world world_v2.json --tag eval-v2
+# Evaluation: model only vs. validators with 0/1/3 correction rounds, no simulator needed
+python3 run_eval.py --tag eval-v1                                  # world 1, 25 requests, 1-2 h
+python3 run_eval.py --world world_v2.json --tag eval-v2            # world v2, 51 requests, about 1 h
+python3 run_eval.py --world world_v2.json --tag eval-v2-alloc --allocator   # drones chosen by code
 ```
 
-Restart the simulator before every flight: the flight scripts refuse to fly if the drones are not at their
-start positions.
+Reports go to `pipeline/results/eval_<tag>.md`. Restart the simulator before every flight: the flight scripts
+refuse to fly if the drones are not at their start positions.
+
+## Two test worlds
+
+| World 1 (`pipeline/world.json`) | World v2, hospital campus (`pipeline/world_v2.json`) |
+|---|---|
+| Four places, three parcels, eight identical drones in the flight hall. Baseline for Tasks 1–5. | Mixed fleet (carry, camera, both), inspection jobs, four buildings, two no-fly zones, a battery estimate per route, urgent parcels. Built 1:1 as a Webots scene. |
+| ![World 1: eight Crazyflies in the flight hall (Webots)](figures/world1_webots.png) | ![World v2 map](figures/world_v2_map.png) |
+
+Details: [docs/02_mission_language.md](docs/02_mission_language.md) and [docs/06_world_v2.md](docs/06_world_v2.md).
+
+## Results so far
+
+All numbers come from one model (`qwen3:4b`) on one laptop GPU (GTX 1650 Ti, 4 GB) and test sets written by the
+team. They are preliminary. Full tables, test sets and method: [docs/05_results.md](docs/05_results.md).
+
+| Test | Model only | With validators (up to 3 rounds) | Drones chosen by code |
+|---|---|---|---|
+| World 1, 25 requests (5 Dec 2026) | 16/25 correct, 8 unsafe missions passed | 24/25, none passed (p = 0.008) | – |
+| World v2, 51 requests (6 Dec 2026, prompt v3.3) | 66 %, 12 unsafe passed | 84 %, none passed (p = 0.004) | 90 % (p = 0.031 against validators alone) |
+
+- **What the validators buy:** no unsafe mission was accepted in any run with validators. Most of the gain comes from
+  refusing invalid missions; correction rounds turn fewer answers into valid missions than expected, and they cost time.
+- **Drone choice:** in world v2 the model picked the best drones in 13 of 28 valid missions, simple code in 28 of 30.
+- **Flights (Webots):** two drones crossing with 0.4 m required separation kept 0.71 m in flight; the whole chain
+  from request to flight kept the planned 1.00 m with no delay. Request to flyable plan took 112–143 s, almost all of
+  it the model; the compiler needed under 0.3 s.
+- **4DPlanning:** we found two problems in the planner's output (a missed shared cell, paths in absolute time),
+  described with minimal examples in [task5_compiler/README.md](task5_compiler/README.md).
+- **Changes after the world v2 run** (prompt v3.4, clearer validator messages, answer length limit): described in
+  [docs/review_first_run_world_v2.md](docs/review_first_run_world_v2.md); the re-run is in progress.
+
+Limits: small test sets written by the team, a single model and seed, simplified Webots motion instead of the real
+firmware, a dummy battery value from the simulator, and no speech input yet.
+
+## Status (6 December 2026)
+
+| Task (topic sheet) | Status |
+|---|---|
+| 1 Simulation setup | Done: eight Crazyflies in Webots; [docs/01_setup.md](docs/01_setup.md) |
+| 2 Mission language | Done: six actions, `after` ordering, refusal, 21 example missions; [docs/02_mission_language.md](docs/02_mission_language.md) |
+| 3 Local LLM | Done: `qwen3:4b` via Ollama, prompt versions v1, v2, v3.3, v3.4; [docs/03_llm_generation.md](docs/03_llm_generation.md) |
+| 4 Validators and correction | Done: 10 rule groups, correction loop, fail closed; [docs/04_validators.md](docs/04_validators.md) |
+| 5 Mission compiler (4D) | Done: 4DPlanning plus our own separation check; world 1 flown in Webots; world v2 adds inspections, buildings, no-fly zones and return to start, with its campus scene in Webots; [task5_compiler/](task5_compiler/README.md) |
+| 6 Speech-to-text | Planned for January 2027 |
+| 7 Evaluation | World 1 and world v2 first runs done; re-run with prompt v3.4 in progress. Open: number of drones (RQ4), flight success over a subset, spoken requests |
+
+| Deliverable | Status |
+|---|---|
+| Code repository | This repository |
+| Initial presentation (17 Nov 2026) | [`presentations/2026-11-17_initial/`](presentations/) |
+| Mid-term presentation (8 Dec 2026) | In preparation |
+| Demo video, research paper (10–12 pages), final presentation (5 Feb 2027) | Open |
+
+### Research questions
+
+Can a local LLM turn spoken requests into safe, executable missions for several drones, and how much do external
+validators with automatic correction help?
+
+| | Question | Main metric |
+|---|---|---|
+| RQ1 | How often is the generated mission correct? | Mission generation accuracy |
+| RQ2 | How much do validator feedback and correction improve this? | Accuracy and unsafe missions passed, with and without validators |
+| RQ3 | How good are drone choice and task order compared with a baseline? | Task allocation quality |
+| RQ4 | How do success and latency change with the number of drones? | Execution success rate, end-to-end latency |
 
 ## Repository layout
 
 ```
-task1_simulation/   Task 1: first multi-drone flight
-pipeline/           Tasks 2-4 and 7: mission schema, world model, examples, LLM generation, validators,
-                    simple executor (altitude layers), scoring, whole-chain script, evaluation
+pipeline/           Tasks 2-4 and 7: schema, worlds, examples, model prompts, validators, allocator,
+                    whole-chain script, evaluation and scoring; results/ holds the evaluation reports
 task5_compiler/     Task 5: 4D compiler (planner4d.py), flight script (fly_4d.py), path checker
-ui/                 control panel in the browser (panel.py + panel.html): simulator, missions, live map
+task1_simulation/   Task 1: first multi-drone flight
+ui/                 control panel (panel.py, panel.html, evals.py) and the desktop icon (install_desktop.sh)
 scripts/            check_setup.sh, install_4dplanning.sh
 tests/mocks/        stand-ins for the simulator and Ollama
-docs/               documentation per task, results, references
-figures/            plots and screenshots from our runs
+docs/               one page per task, results, references
+figures/            screenshots and plots from our runs
 presentations/      slides
 ```
-
-## Design decisions
-
-1. The LLM only translates the request into a mission. Deterministic code checks the mission and computes the paths.
-2. Fail closed: a mission that is still invalid after the last correction round is refused, not flown.
-3. The model runs locally (no cloud service). Temperature 0 and a fixed seed keep runs largely repeatable;
-   GPU inference is not guaranteed to be bit-identical.
-4. Every LLM call is logged (prompt, answer, tokens, time, errors per round) in `pipeline/logs/` (not committed).
 
 ## Documentation
 
 | Page | Content |
 |---|---|
-| [SETUP.md](SETUP.md) | Installation, first runs, troubleshooting |
+| [SETUP.md](SETUP.md) | Installation step by step, first runs, troubleshooting |
+| [ui/README.md](ui/README.md) | Control panel and desktop icon |
 | [docs/01_setup.md](docs/01_setup.md) | Simulator interfaces and behaviour we found (Task 1) |
-| [docs/02_mission_language.md](docs/02_mission_language.md) | Mission JSON, world model, examples, simple executor (Task 2) |
-| [docs/03_llm_generation.md](docs/03_llm_generation.md) | Prompt, model settings, test set, logging (Task 3) |
+| [docs/02_mission_language.md](docs/02_mission_language.md) | Mission JSON, world model, examples (Task 2) |
+| [docs/03_llm_generation.md](docs/03_llm_generation.md) | Prompts, model settings, logging (Task 3) |
 | [docs/04_validators.md](docs/04_validators.md) | Rules, error messages, correction loop (Task 4) |
 | [task5_compiler/README.md](task5_compiler/README.md) | 4D compiler, 4DPlanning findings, flights (Task 5) |
-| [docs/05_results.md](docs/05_results.md) | Results so far and the evaluation setup (Task 7) |
-| [docs/06_world_v2.md](docs/06_world_v2.md) | World v2: campus with inspections, mixed fleet, buildings, no-fly zones, battery |
+| [docs/05_results.md](docs/05_results.md) | Results and evaluation method (Task 7) |
+| [docs/06_world_v2.md](docs/06_world_v2.md) | World v2: hospital campus |
 | [docs/references.md](docs/references.md) | Literature and software |
 | [docs/simulator_clean_install.md](docs/simulator_clean_install.md) | Reinstalling or updating the simulator copy |
 
@@ -178,7 +182,7 @@ presentations/      slides
 
 The simulator is the Crazyflie digital twin from the chair's repository
 [FEDT-Bigrid-UAS](https://github.com/ShaneCan/FEDT-Bigrid-UAS). We use a pinned copy of commit `0b01ccd`
-with a few fixes: [FEDT-Bigrid-UAS-topic11](https://github.com/GungorFrankie/FEDT-Bigrid-UAS-topic11).
+with a few fixes and the world v2 campus scene: [FEDT-Bigrid-UAS-topic11](https://github.com/GungorFrankie/FEDT-Bigrid-UAS-topic11).
 The 4D planner is [4DPlanning](https://github.com/amathsow/4DPlanning) by Sow et al. (2026). Neither is
 included in this repository.
 

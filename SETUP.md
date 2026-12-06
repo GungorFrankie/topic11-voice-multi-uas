@@ -1,4 +1,4 @@
-# Setup guide: from a fresh computer to the first flight
+# Setup guide: from a fresh computer to the desktop icon
 
 This guide installs everything needed to run the project, step by step. Every step ends with a **check**, so
 you know it worked before you go on. At any point you can run the automatic check:
@@ -17,7 +17,7 @@ It lists every part as `OK`, `MISSING` (with the command that fixes it) or `NOT 
 | **Disk space** | about 25 GB free |
 | **You need** | an NVIDIA graphics card for the language model; everything else runs on the CPU |
 
-> **Only want to look at the code?** Steps 7 and 8 alone are enough: the offline self-test and the test
+> **Only want to look at the code?** Steps 6 and 8 alone are enough: the offline self-test and the test
 > stand-ins in `tests/mocks/` run without simulator, GPU or language model.
 
 ---
@@ -104,33 +104,34 @@ Ollama usually starts by itself as a background service. If not, run `ollama ser
 
 **Check:** `ollama run qwen3:4b "Say hello in one word."` answers within a minute or two (type `/bye` to leave).
 
-## Step 6 · 4D path planner (4DPlanning, Task 5)
+## Step 6 · This repository and its Python packages
+
+```bash
+cd ~
+git clone https://github.com/GungorFrankie/topic11-voice-multi-uas.git
+cd ~/topic11-voice-multi-uas
+sudo apt install -y python3-requests python3-jsonschema python3-matplotlib
+```
+
+**Check:** `python3 pipeline/check_missions.py` ends with `All examples behave as expected.`
+
+## Step 7 · 4D path planner (4DPlanning, Task 5)
 
 One script installs the libraries, downloads the planner and builds it (it also removes two leftover files from
 the authors' computer that break the build on other machines):
 
 ```bash
-cd ~
-git clone https://github.com/GungorFrankie/topic11-voice-multi-uas.git     # this repository (needed in step 7 too)
 bash ~/topic11-voice-multi-uas/scripts/install_4dplanning.sh               # builds into ~/4DPlanning
 ```
 
-**Check:** the script ends with `OK: /home/<you>/4DPlanning/preflight_plan works`.
-
-## Step 7 · This repository and its Python packages
-
-```bash
-cd ~/topic11-voice-multi-uas          # cloned in step 6
-sudo apt install -y python3-requests python3-jsonschema python3-matplotlib
-```
-
-**Check:**
+**Check:** the script ends with `OK: /home/<you>/4DPlanning/preflight_plan works`. Then run the full check:
 
 ```bash
 bash scripts/check_setup.sh
 ```
 
-All lines should be `OK`. `NOT NOW` for Ollama or the simulator only means it is not started at the moment.
+All lines should be `OK`. `NOT NOW` for Ollama or the simulator only means it is not started at the moment;
+`NOT NOW` for the desktop icon is fixed in step 9.
 
 ## Step 8 · First runs, from simple to complete
 
@@ -140,7 +141,7 @@ Run these from the `pipeline/` folder: `cd ~/topic11-voice-multi-uas/pipeline`
 |---|---|---|---|
 | a | Mission examples against the schema | `python3 check_missions.py` | nothing |
 | b | Validators on all examples | `python3 validators.py --examples` | nothing |
-| c | 4D plan for two crossing drones | `python3 ../task5_compiler/planner4d.py ../task5_compiler/cross_test_mission.json --planner ~/4DPlanning/preflight_plan --plot` | step 6 |
+| c | 4D plan for two crossing drones | `python3 ../task5_compiler/planner4d.py ../task5_compiler/cross_test_mission.json --planner ~/4DPlanning/preflight_plan --plot` | step 7 |
 | d | Fly a hand-written mission | `python3 fly_mission.py examples/valid/v2_two_deliveries_then.json` | simulator |
 | e | LLM writes a mission (with correction loop) | `python3 generate_mission.py "Bring the blood sample to the hospital." --correct 3` | Ollama |
 | f | **Whole chain**: request → LLM → validators → 4D compiler → flight | `python3 run_pipeline.py "Bring the blood sample to the lab and the medicine to the hospital at the same time." --fly` | everything |
@@ -164,6 +165,26 @@ python3 run_pipeline.py "Bring the blood sample to the lab and the medicine to t
 Stop the stand-ins afterwards (`pkill -f tests/mocks/`), and never run them while the real simulator or Ollama
 is running: they use the same ports.
 
+## Step 9 · Desktop icon (control panel)
+
+The control panel does everything above from one window: start the simulator, plan and fly missions, run the
+evaluation and read its reports. One command puts it on the desktop:
+
+```bash
+cd ~/topic11-voice-multi-uas
+bash ui/install_desktop.sh
+```
+
+- **Windows (WSL):** creates **Topic 11 Mission Planner** on the Windows desktop and in the Start menu. A
+  double-click starts the panel in Ubuntu (in the background, together with Ollama if needed) and opens it as a
+  Chrome window. Without Chrome it opens in the default browser.
+- **Linux:** creates the same entry in the applications menu and on the desktop.
+
+**Check:** double-click the icon. After a few seconds the panel opens; the chips at the top show the simulator,
+the scene, Ollama and 4DPlanning. The panel keeps running when its window is closed; the **Quit** button stops it.
+Run `bash ui/install_desktop.sh` again after moving or updating the repository. How to use the panel:
+[ui/README.md](ui/README.md).
+
 ---
 
 ## Troubleshooting
@@ -185,6 +206,10 @@ is running: they use the same ports.
 | 4DPlanning seems stuck at `getInitialSolution() started` | the large demo map (400 × 400 × 25 cells) takes very long | use our hall-sized maps (`planner4d.py` writes them for you) |
 | `No module named requests` / `jsonschema` / `matplotlib` | Python package missing | `sudo apt install -y python3-requests python3-jsonschema python3-matplotlib` |
 | `apt` 404 errors | outdated package lists | `sudo apt update` first |
+| Desktop icon: nothing happens for a while, then an error box | the panel did not start in Ubuntu | the box shows the end of `ui/logs/panel.log`; run `bash ui/start_panel.sh` in the repository to see the full error |
+| Terminal: `Port 8600 is in use` | a panel is already running (e.g. started in a terminal) | use that one, or stop it (Quit button or Ctrl+C) and click the icon again |
+| Desktop icon (Windows): no icon after `install_desktop.sh` | Windows interop switched off in WSL | `powershell.exe` must work in Ubuntu; see `/etc/wsl.conf` (`[interop] enabled=true`), then `wsl --shutdown` |
+| Panel: "4DPlanning not found" | planner not built, or built elsewhere | step 7, or start the panel with `--planner /path/to/preflight_plan` |
 | Docker: `permission denied … docker.sock` | your user is not in the docker group yet | `sudo usermod -aG docker $USER`, close and reopen Ubuntu |
 
 Still stuck? Open an issue in the repository with the command you ran and the last 20 lines of its output.

@@ -11,12 +11,7 @@
 | [World v2: hospital campus (Webots scene)](06_world_v2.md) | 2–5, 7 |
 | [References](references.md) | – |
 | [Clean reinstall and update of the simulator copy](simulator_clean_install.md) | 1 |
-| [Demo guide](demo_guide.html) (open in a browser) | 1–4 |
+| [Control panel and desktop icon](../ui/README.md) | all |
+| [Review of the first world v2 run](review_first_run_world_v2.md) | 7 |
 
 Installation: [SETUP.md](../SETUP.md). Speech input (Task 6) has no page yet.
-
-The demo guide is a snapshot from 16 Nov 2026 for showing Tasks 1–4 live. It still lists Task 5 as in
-progress; for Task 5 use the compiler page above.
-
-Study notes and speaker scripts for the presentations are kept in a shared document. Export them (Markdown or
-PDF) into the matching `presentations/` folder before submission.

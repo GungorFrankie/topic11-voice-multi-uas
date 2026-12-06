@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# start_panel.sh - run inside WSL by the desktop icon (launch.ps1); can also be run by hand.
-# Starts Ollama if it is not answering, then the control panel without a browser. Output: ui/logs/panel.log
-cd "$(dirname "$0")/../.." || exit 1
+# start_panel.sh - starts Ollama (if it is not answering) and the control panel without a browser window.
+# The desktop icon runs it in the background (Windows: ui/windows/launch.ps1, Linux: ui/linux/launch.sh).
+# Run it by hand to see why the panel does not start:  bash ui/start_panel.sh   Output: ui/logs/panel.log
+cd "$(dirname "$0")/.." || exit 1
 PORT="${1:-8600}"
 mkdir -p ui/logs
 {

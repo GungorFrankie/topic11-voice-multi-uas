@@ -69,6 +69,18 @@ if [ -x "$PLANNER" ]; then
 fi
 rm -rf "$tmp"
 
+echo "8. Control panel and desktop icon"
+python3 ui/panel.py --help >/dev/null 2>&1 && pass "control panel (ui/panel.py)" \
+  || fail "control panel" "run: python3 ui/panel.py --help   to see the error"
+if grep -qi microsoft /proc/version 2>/dev/null; then
+  lad=$(cmd.exe /c "echo %LOCALAPPDATA%" 2>/dev/null | tr -d '\r')
+  [ -n "$lad" ] && [ -f "$(wslpath "$lad")/Topic11Panel/launch.ps1" ] && pass "desktop icon (Windows)" \
+    || info "no desktop icon yet" "bash ui/install_desktop.sh"
+else
+  [ -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/topic11-mission-planner.desktop" ] && pass "desktop icon (Linux)" \
+    || info "no desktop icon yet" "bash ui/install_desktop.sh"
+fi
+
 echo
 [ $bad -eq 0 ] && echo "All required parts are in place ($ok checks OK)." \
   || echo "$bad part(s) missing - follow the arrows above, then run this check again."

@@ -5,6 +5,10 @@ and urgent parcels. It is built 1:1 in the Webots scene `crazyflie_campus.wbt` o
 (FEDT-Bigrid-UAS-topic11, `cps.asset.crazyflie/simulation/ds-crazyflies-ext/`). World v1 (`pipeline/world.json`,
 schema v0.1, prompt v2) stays the baseline.
 
+| Map (`pipeline/world_v2.json`) | Webots scene |
+|---|---|
+| ![World v2 map: places, drones with battery, buildings, inspection objects, no-fly zones](../figures/world_v2_map.png) | ![The same campus in Webots](../figures/world_v2_webots.png) |
+
 ## The world (`pipeline/world_v2.json`)
 
 All values are test values chosen by the team.

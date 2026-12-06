@@ -1,5 +1,5 @@
 # launch.ps1 - started by the desktop icon "Topic 11 Mission Planner" (created by install_shortcut.ps1).
-# Starts the control panel in WSL (ui/windows/start_panel.sh) if it is not answering, then opens it as an app window
+# Starts the control panel in WSL (ui/start_panel.sh) if it is not answering, then opens it as an app window
 # in Chrome. If the panel does not answer within 45 s, a message box shows the end of ui/logs/panel.log.
 # Its own log: %LOCALAPPDATA%\Topic11Panel\launch.log
 param([string]$Distro = "Ubuntu", [string]$Repo, [int]$Port = 8600)
@@ -33,7 +33,7 @@ try {
     $url = Find-Panel
     if (-not $url) {
         Log "panel not answering; starting it in WSL"
-        $wslArgs = @("-d", $Distro, "--cd", $Repo, "--exec", "bash", "ui/windows/start_panel.sh", "$Port")
+        $wslArgs = @("-d", $Distro, "--cd", $Repo, "--exec", "bash", "ui/start_panel.sh", "$Port")
         Start-Process -WindowStyle Hidden -FilePath "wsl.exe" -ArgumentList $wslArgs
         $clock = [Diagnostics.Stopwatch]::StartNew()
         while (-not ($url = Find-Panel)) {
@@ -41,7 +41,7 @@ try {
                 $tail = (& wsl.exe -d $Distro --cd $Repo --exec tail -n 12 ui/logs/panel.log) -join "`n"
                 Log "panel did not answer within 45 s. panel.log:`n$tail"
                 Show-Error ("The control panel did not start within 45 s.`n`nEnd of ui/logs/panel.log:`n$tail`n`n" +
-                            "Start it by hand to see the error:  bash ui/windows/start_panel.sh  (in the repository)")
+                            "Start it by hand to see the error:  bash ui/start_panel.sh  (in the repository)")
                 exit 1
             }
             Start-Sleep -Milliseconds 500
