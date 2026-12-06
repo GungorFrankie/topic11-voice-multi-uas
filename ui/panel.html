@@ -142,6 +142,10 @@ main.wide{grid-template-columns:1fr} main.wide .mapcard{display:none}
         <input type="number" id="m-sep" value="0.4" min="0.2" max="1" step="0.05" style="width:80px"></label>
       <label class="opt">Paths
         <select id="m-planner"><option value="4d">4DPlanning</option><option value="straight">straight lines</option></select></label>
+      <label class="opt">Start
+        <select id="m-start"><option value="file">start positions</option><option value="sim">where the drones are now</option></select></label>
+      <label class="opt">After the mission
+        <select id="m-home"><option value="1">back to start</option><option value="0">stay at the last place</option></select></label>
     </div>
     <div class="row" style="margin-top:12px">
       <button class="btn primary" id="b-plan">Plan mission</button>
@@ -304,6 +308,7 @@ function chooseMissionWorld(w){
   $("#m-examples").innerHTML = EXAMPLES[w].map(e => `<button>${esc(e)}</button>`).join("");
   $("#m-examples").querySelectorAll("button").forEach(b => b.onclick = () => $("#m-req").value = b.textContent);
   $("#m-alloc").disabled = w !== "v2"; if (w !== "v2") $("#m-alloc").value = "0";
+  $("#m-home").disabled = w === "v2"; if (w === "v2") $("#m-home").value = "1";      // World 2 rule: always back to start
   if (!S?.job || S.job.opts.world !== w) { preview.t = 0; preview.playing = false; }
   drawMap();
 }
@@ -312,7 +317,7 @@ $("#s-world").querySelectorAll("button").forEach(b => b.onclick = () => { sWorld
 
 $("#b-plan").onclick = async () => {
   const body = {world:mWorld, request:$("#m-req").value, rounds:+$("#m-rounds").value, allocator:$("#m-alloc").value === "1",
-                sep:+$("#m-sep").value, planner:$("#m-planner").value};
+                sep:+$("#m-sep").value, planner:$("#m-planner").value, start:$("#m-start").value, home:$("#m-home").value === "1"};
   const r = await api("/api/plan", body);
   setMsg($("#m-msg"), r.ok ? "Sent to the language model ..." : r.message, r.ok ? "info" : "bad");
   preview = {t:0, playing:false, last:0};
@@ -399,7 +404,8 @@ function renderJob(job){
   $("#m-out").classList.remove("hidden");
   if (job.n !== lastJobN) { lastJobN = job.n; if (job.opts.world !== mWorld) chooseMissionWorld(job.opts.world); $("#m-req").value = job.opts.request; }
   const kind = {error:"bad", refused:"warn", flight_failed:"bad", flown:"ok", planned:"ok"}[job.stage] || "info";
-  setMsg($("#m-msg"), job.message + (["llm","compile"].includes(job.stage) ? `  (${job.elapsed} s)` : ""), kind);
+  setMsg($("#m-msg"), job.message + (["llm","compile"].includes(job.stage) ? `  (${job.elapsed} s)` : "")
+         + (job.opts.fleet ? `  · Fleet from the simulator: ${job.opts.fleet}` : ""), kind);
   const st = stepState(job);
   for (const [k, id] of [["llm","#s-llm"],["val","#s-val"],["comp","#s-comp"],["fly","#s-fly"]]) $(id).className = "step " + st[k];
 

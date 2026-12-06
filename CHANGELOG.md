@@ -1,5 +1,12 @@
 # Changes
 
+## Unreleased
+
+- **Repeated flights without restarting the simulator:** *After the mission: back to start* (`run_pipeline.py
+  --return-home`, `planner4d.py --return-home`) plans a second flight from where the drones land back to their start
+  positions, checked like the mission; *Start: where the drones are now* (`--from-sim`) plans from the positions the
+  simulator reports and leaves out drones that are still in the air. `fly_4d.py` flies several plans in a row.
+
 ## Version 1.0 (6 December 2026)
 
 First version, presented at the mid-term presentation on 8 December 2026.

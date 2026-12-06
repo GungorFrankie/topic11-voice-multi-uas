@@ -61,13 +61,20 @@ panel keeps running and can be stopped later from the panel or from its terminal
 
 1. Choose the world and type a request (or click an example).
 2. Options: correction rounds (0, 1, 3), drone choice by the LLM or by code (allocator, World 2 only), required
-   separation, paths by 4DPlanning or straight lines.
+   separation, paths by 4DPlanning or straight lines, and two options for flying again without restarting Webots:
+   - **Start:** *start positions* (from the world file) or *where the drones are now*: positions from the simulator;
+     a drone that is still in the air is marked busy, so the model and the validators leave it out. Only when the
+     simulator shows the same world.
+   - **After the mission:** *back to start* (default) plans a second flight from where the drones land back to their
+     start positions, checked like the mission itself; *stay at the last place* leaves them there. World 2 missions
+     always end at the start positions (world rule).
 3. **Plan mission:** the language model answers; every answer is checked by the validators, and the messages are
    shown round by round, as the model gets them. Then the mission per drone and the 4D plan: closest distance,
    repairs, mission time.
 4. **Preview** plays the plan on the map (1×, 4×, 10×), without the simulator.
 5. **Fly in Webots** is enabled only when the simulator is READY and shows the plan's world. The map then shows the
-   real drone positions. **Stop flight** stops sending commands; restart the simulator afterwards.
+   real drone positions; with *back to start* the way back follows right after the mission. **Stop flight** stops
+   sending commands; restart the simulator afterwards.
 
 Everything is logged as on the command line: `pipeline/logs/llm_runs.csv`, `pipeline/logs/pipeline_runs.csv`
 (latency per stage), `pipeline/missions/`, `pipeline/plan4d_out/<time>/` (plan and figure) and the flight logs in

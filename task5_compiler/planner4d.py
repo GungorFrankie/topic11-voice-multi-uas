@@ -18,8 +18,11 @@ World 2 (5 Dec 2026): 'inspect' becomes one leg per camera position with a hover
 become obstacles; no-fly zones closed "always" become obstacles, zones closed for a time window become 4DPlanning
 no-fly zones with that window. The own check also tests every cell against obstacles and closed zones.
 World 1 has none of these, so it is compiled exactly as before.
-Return to start (6 Dec 2026): if the world says return_to_start, every drone flies back to its start position
-before it lands; the return is an ordinary leg, planned and checked like all others.
+Return to start (6 Dec 2026): if the world says return_to_start (World 2), every drone flies back to its start
+position before it lands; the return is an ordinary leg, planned and checked like all others.
+--return-home (World 1): after the mission, a second plan flies every drone that landed elsewhere back to its start
+position (trajectories_return.json). All drones start it on the ground, so a drone that has to give way waits on the
+ground. Drones back at their start can fly the next mission without restarting the simulator.
 Buildings (World 2, 6 Dec 2026): 'buildings' in the world file are obstacles up to their height, like inspection objects.
 
 Run:
@@ -80,6 +83,8 @@ def build_program(mission, world, grid, steps):
     place = {p["name"]: (p["x"], p["y"]) for p in world["places"]}
     objects = {o["name"]: o for o in world.get("inspection_objects", [])}
     pos = {u["id"]: (u["position"]["x"], u["position"]["y"], CRUISE_Z) for u in world["uas"]}
+    # where "back to start" goes: the start position of the world file, also when the mission starts elsewhere
+    start = {u["id"]: (u.get("home", u["position"])["x"], u.get("home", u["position"])["y"], CRUISE_Z) for u in world["uas"]}
     program, legs = {}, []
     for t in mission["tasks"]:
         u = t["uas"]
@@ -118,7 +123,7 @@ def build_program(mission, world, grid, steps):
             item["hold"] = max(1, round(t["duration_s"] / steps["dt"]))
         elif t["action"] == "land":
             item["hold"] = steps["land"]
-            home = pos[u]
+            home = start[u]
             if world.get("limits", {}).get("return_to_start") and grid.cell(*prog["here"]) != grid.cell(*home):
                 # World 2: fly back to the start position first; the landing then happens there
                 prog["tasks"].append({"id": f"{t['id']}.home", "action": "goto", "after": item["after"], "leg": len(legs)})
@@ -503,6 +508,30 @@ def compile4d(mission, world, planner="straight", sep=0.3, res=RES, max_repairs=
             "planning_time_s": round(time.time() - t_start, 3)}
 
 
+def compile_return(plan, world, planner="straight", sep=0.3, workdir=Path("plan4d_work_return")):
+    """Second plan after a mission: every drone that landed away from its start position flies back and lands there.
+    Built as an ordinary mission (takeoff, goto, land) from where the drones landed, so it is planned, checked and
+    repaired like any other; giving way happens on the ground. Returns None if every drone is already home."""
+    w = json.loads(json.dumps(world))
+    uas = {u["id"]: u for u in w["uas"]}
+    tasks = []
+    for u, wps in plan["trajectories"].items():
+        home = uas[u].get("home", uas[u]["position"])
+        end = wps[-1]
+        if math.dist((end["x"], end["y"]), (home["x"], home["y"])) <= RES:
+            continue
+        uas[u]["home"] = dict(home)
+        uas[u]["position"] = dict(uas[u]["position"], x=end["x"], y=end["y"])
+        w["places"].append({"name": f"start of {u}", "x": home["x"], "y": home["y"]})
+        n = len(tasks)
+        tasks += [{"id": f"r{n + 1}", "uas": u, "action": "takeoff"},
+                  {"id": f"r{n + 2}", "uas": u, "action": "goto", "target": f"start of {u}"},
+                  {"id": f"r{n + 3}", "uas": u, "action": "land"}]
+    if not tasks:
+        return None
+    return compile4d({"mission_id": "return", "tasks": tasks}, w, planner, sep, workdir=workdir)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Mission JSON -> verified 4D trajectories (Task 5).")
     ap.add_argument("mission")
@@ -513,6 +542,8 @@ def main():
     ap.add_argument("--max-repairs", type=int, default=20)
     ap.add_argument("--out", default="plan4d_out")
     ap.add_argument("--plot", action="store_true")
+    ap.add_argument("--return-home", action="store_true",
+                    help="also plan the way back: trajectories_return.json flies every drone back to its start")
     args = ap.parse_args()
     mission = json.loads(Path(args.mission).read_text())
     world = json.loads(Path(args.world).read_text())
@@ -546,6 +577,14 @@ def main():
     for u, w in res["trajectories"].items():
         print(f"  {u}: {len(w)} waypoints, {w[0]['t']} s -> {w[-1]['t']} s")
     print(f"  written: {out / 'trajectories.json'}")
+    if args.return_home:
+        back = compile_return(res, world, args.planner, args.sep, workdir=out / "work_return")
+        if back is None:
+            print("  way back: every drone ends at its start position")
+        else:
+            (out / "trajectories_return.json").write_text(json.dumps(back, indent=2))
+            print(f"  way back: {back['status']}" + (f" ({back['reason']})" if back["status"] != "OK" else
+                  f", {max(w[-1]['t'] for w in back['trajectories'].values())} s") + f"  ->  {out / 'trajectories_return.json'}")
     if args.plot:
         plot(res, out / "trajectories.png", world)
     return 0

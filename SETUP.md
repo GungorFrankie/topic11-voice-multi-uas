@@ -146,7 +146,10 @@ Run these from the `pipeline/` folder: `cd ~/topic11-voice-multi-uas/pipeline`
 | e | LLM writes a mission (with correction loop) | `python3 generate_mission.py "Bring the blood sample to the hospital." --correct 3` | Ollama |
 | f | **Whole chain**: request → LLM → validators → 4D compiler → flight | `python3 run_pipeline.py "Bring the blood sample to the lab and the medicine to the hospital at the same time." --fly` | everything |
 
-Before every flight (d, f): **restart the simulator**, so all drones are back at their start positions.
+A flight starts only if every drone is where the plan starts. Script (d) needs a restart of the simulator before
+each flight. With (f) add `--return-home` (the drones fly back to their start after the mission) or `--from-sim`
+(plan from where they are now) to fly again without a restart; the panel offers the same as *Start* and
+*After the mission*.
 The flight scripts refuse to fly otherwise.
 
 ### Without simulator and GPU: the test stand-ins
@@ -195,7 +198,7 @@ Run `bash ui/install_desktop.sh` again after moving or updating the repository. 
 | `start_dssim_docker.sh: the following arguments are required: backend` | simulator name missing (pinned copy) | add `webots` to the command |
 | `start_dssim_docker.sh: unrecognized arguments: webots` | you use the chair's newer version | leave out `webots` (see the note in step 4) |
 | Flight refused: drones not at their start positions, 12 drones in Webots | the newer chair version loads its 12-drone world | copy `crazyflie8.wbt` over `crazyflie.wbt` (note in step 4) |
-| Flight script: `NOT FLOWN: cf233 is at (…)` | drones still where the last flight ended | restart the simulator |
+| Flight script: `NOT FLOWN: cf233 is at (…)` | drones still where the last flight ended | plan again with *Start: where the drones are now* (`--from-sim`), or restart the simulator; next time use *After the mission: back to start* (`--return-home`) |
 | Script waits forever, positions frozen | simulation clock stopped (Webots paused or closed) | press play in Webots or restart the simulator |
 | The language model needs minutes per request | part of the model runs on the CPU (`ollama ps` shows e.g. `18%/82% CPU/GPU`), slowed further by Webots' software rendering | close other programs that use the GPU; measure LLM times with the simulator closed |
 | `Ollama is not running` | service not started | `ollama serve` in its own terminal |

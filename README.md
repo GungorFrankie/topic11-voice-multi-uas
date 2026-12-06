@@ -81,8 +81,9 @@ python3 run_eval.py --world world_v2.json --tag eval-v2            # World 2, 51
 python3 run_eval.py --world world_v2.json --tag eval-v2-alloc --allocator   # drones chosen by code
 ```
 
-Reports go to `pipeline/results/eval_<tag>.md`. Restart the simulator before every flight: the flight scripts
-refuse to fly if the drones are not at their start positions.
+Reports go to `pipeline/results/eval_<tag>.md`. A flight starts only if every drone is where the plan starts. For
+repeated flights without restarting the simulator, add `--return-home` (a second plan flies the drones back to their
+start positions after the mission) or `--from-sim` (plan from where the drones are now); the panel has both as options.
 
 ## Two test worlds
 

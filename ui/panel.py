@@ -247,12 +247,13 @@ class Simulator:
 class Job:
     """One request through the pipeline. Only one job runs at a time."""
 
-    def __init__(self, n, opts, world_file):
+    def __init__(self, n, opts, world):
         self.n, self.opts, self.t0 = n, opts, time.time()
-        self.world = json.loads(Path(world_file).read_text())
+        self.world = world                               # the world file, or the fleet as the simulator shows it now
         self.stage, self.message, self.mission, self.result = "llm", "The language model is writing the mission ...", None, None
         self.stamp, self.rounds_cache, self.plan, self.plan_file, self.row = None, {}, None, None, {}
         self.fly_proc, self.fly_lines, self.fly_result = None, [], {}
+        self.return_file = None                          # second plan: back to the start positions
 
     # rounds are read back from the files run_one writes, so they also show up while the model is still working
     def _stamp_guess(self):
@@ -348,7 +349,16 @@ class Job:
             rp.finish(self.row, t_all, 0)
             sep = (f"closest {plan['min_distance_m']} m (required {o['sep']} m), {plan['repairs']} repairs"
                    if plan["min_distance_m"] is not None else "one drone, so no separation to check")
-            self._stop("planned", f"Plan ready: {sep}. Preview it on the map or fly it.")
+            back = ""
+            if o["home"]:                                # a second plan: from where they land back to the start
+                ret = planner4d.compile_return(plan, self.world, planner, o["sep"], workdir=out / "work_return")
+                if ret and ret["status"] == "OK":
+                    self.return_file = out / "trajectories_return.json"
+                    self.return_file.write_text(json.dumps(ret, indent=2))
+                    back = f" After the mission the drones fly back to their start ({max(w[-1]['t'] for w in ret['trajectories'].values()):.0f} s)."
+                elif ret:
+                    back = f" The way back was refused ({ret['reason']}): the drones stay where they land."
+            self._stop("planned", f"Plan ready: {sep}.{back} Preview it on the map or fly it.")
         except Exception as e:
             self._stop("error", f"{type(e).__name__}: {e}")
 
@@ -357,8 +367,9 @@ class Job:
 
     # ---- stage 4: flight
     def fly(self):
-        cmd = [sys.executable, "-u", str(COMP / "fly_4d.py"), str(self.plan_file), "--logs", str(PIPE / "logs")]
-        self.fly_lines, self.fly_result = [f"$ python3 fly_4d.py {self.plan_file.relative_to(PIPE)}"], {}
+        files = [self.plan_file] + ([self.return_file] if self.return_file else [])
+        cmd = [sys.executable, "-u", str(COMP / "fly_4d.py"), *map(str, files), "--logs", str(PIPE / "logs")]
+        self.fly_lines, self.fly_result = ["$ python3 fly_4d.py " + " ".join(str(f.relative_to(PIPE)) for f in files)], {}
         self.stage, self.message = "flying", "Flying in Webots ..."
         self.fly_proc = subprocess.Popen(cmd, cwd=COMP, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
         threading.Thread(target=self._read_flight, daemon=True).start()
@@ -424,9 +435,20 @@ class Panel:
         if planner != "straight" and not Path(planner).exists():
             return False, f"4DPlanning not found at {planner}. Choose 'straight lines' or start the panel with --planner."
         opts = {"request": req, "world": w, "rounds": max(0, min(3, int(body.get("rounds", 3)))),
-                "allocator": bool(body.get("allocator")), "sep": float(body.get("sep", 0.4)), "planner": planner}
+                "allocator": bool(body.get("allocator")), "sep": float(body.get("sep", 0.4)), "planner": planner,
+                "home": bool(body.get("home", True)), "start": "sim" if body.get("start") == "sim" else "file"}
+        world = self.world(w)
+        if opts["start"] == "sim":       # plan from where the drones are now (repeated flights without a restart)
+            if self.sim.scene() != w:
+                return False, (f"The simulator shows {WORLD_NAMES.get(self.sim.scene(), self.sim.scene())}, not "
+                               f"{WORLD_NAMES[w]}. Choose that world, or plan from the start positions.")
+            try:
+                world, notes = rp.world_from_sim(world)
+            except RuntimeError as e:
+                return False, f"Cannot read the fleet from the simulator: {e}"
+            opts["fleet"] = "; ".join(notes) or "all drones at their start positions"
         self.n += 1
-        self.job = Job(self.n, opts, WORLDS[w])
+        self.job = Job(self.n, opts, world)
         threading.Thread(target=self.job.run, daemon=True).start()
         return True, "started"
 

@@ -70,7 +70,8 @@ def drone_route(world, uas_id, tasks):
         elif a == "hold":
             hover += t.get("duration_s", 0)
     if world["limits"].get("return_to_start") and tasks:      # World 2: back to the start position, land there
-        dist += math.dist(here, (u["position"]["x"], u["position"]["y"]))
+        home = u.get("home", u["position"])                   # 'home' only when planned from the simulator's positions
+        dist += math.dist(here, (home["x"], home["y"]))
     return dist, hover
 
 

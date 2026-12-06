@@ -16,6 +16,8 @@ planned hover window.
 Run (simulator must show READY):
     python3 fly_4d.py plan4d_out/trajectories.json
     python3 fly_4d.py plan4d_out/trajectories.json --dry-run     # print the command schedule only
+    python3 fly_4d.py plan4d_out/trajectories.json plan4d_out/trajectories_return.json   # mission, then back to start
+Several plans are flown one after another; the next one starts only when the previous one was flown as planned.
 """
 import argparse
 import bisect
@@ -119,12 +121,22 @@ def planned_position(wps, t):
 
 def main():
     ap = argparse.ArgumentParser(description="Fly verified 4D trajectories in Webots.")
-    ap.add_argument("trajectories")
+    ap.add_argument("trajectories", nargs="+", help="one or more plans, flown one after another")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--logs", default="logs")
     ap.add_argument("--camera-tol", type=float, default=0.15, help="[m] a camera position counts as reached within this")
     args = ap.parse_args()
-    plan = json.load(open(args.trajectories))
+    for i, path in enumerate(args.trajectories):
+        if len(args.trajectories) > 1:
+            print(f"\n===== flight {i + 1} of {len(args.trajectories)}: {path}")
+        code = fly_one(path, args)
+        if code:
+            return code
+    return 0
+
+
+def fly_one(path, args):
+    plan = json.load(open(path))
     if plan.get("status") != "OK":
         print("NOT FLOWN: the compiler refused this mission (fail closed).")
         return 1
@@ -151,7 +163,8 @@ def main():
         w0 = traj[u][0]
         if math.dist((x, y), (w0["x"], w0["y"])) > 0.2:
             raise SystemExit(f"NOT FLOWN: {u} is at ({x:.2f}, {y:.2f}), the plan starts at "
-                             f"({w0['x']}, {w0['y']}). Restart the simulator so the drones are at their start positions.")
+                             f"({w0['x']}, {w0['y']}). Restart the simulator, or plan again from where the drones are now "
+                             f"(panel: Start = where the drones are now; run_pipeline.py --from-sim).")
         if s.get("phase") not in ("idle", "landed"):
             d.post("activate_idle")
     any_d = next(iter(drones.values()))
