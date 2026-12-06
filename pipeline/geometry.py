@@ -43,7 +43,8 @@ def inspection_cost(obj):
 
 
 def drone_route(world, uas_id, tasks):
-    """Distance (m) and hover time (s) of one drone's tasks, starting at its start position."""
+    """Distance (m) and hover time (s) of one drone's tasks, starting at its start position
+    (and, if the world says return_to_start, ending there again)."""
     u = next(d for d in world["uas"] if d["id"] == uas_id)
     here = (u["position"]["x"], u["position"]["y"])
     service = world["limits"].get("service_s", 3)
@@ -60,13 +61,16 @@ def drone_route(world, uas_id, tasks):
             obj = objects[t["target"]]
             pts = inspection_points(obj)
             length, dwell = inspection_cost(obj)
-            dist += math.dist(here, pts[0][:2]) + length
-            hover += dwell
+            cruise = world["limits"].get("default_altitude_m", 0.5)
+            dist += math.dist(here, pts[0][:2]) + length + abs(pts[0][2] - cruise) + abs(pts[-1][2] - cruise)
+            hover += dwell                                   # (climb to the camera height and back down included)
             here = pts[-1][:2]
         elif a in ("pickup", "dropoff"):
             hover += service
         elif a == "hold":
             hover += t.get("duration_s", 0)
+    if world["limits"].get("return_to_start") and tasks:      # world v2: back to the start position, land there
+        dist += math.dist(here, (u["position"]["x"], u["position"]["y"]))
     return dist, hover
 
 

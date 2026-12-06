@@ -4,6 +4,7 @@
   "schema": "mission_schema_v2.json",
   "limits": {
     "reserve_pct": 20,
+    "return_to_start": true,
     "default_altitude_m": 0.5,
     "cruise_speed_m_s": 0.25,
     "service_s": 3,

@@ -154,6 +154,8 @@ The seven actions and their fields:
 - land      no extra field
 Order: the tasks of one drone are executed in the order they are listed.
 Every drone that is used starts with takeoff and ends with land.
+Every drone still ends with its own "land" task, also after an inspection. Before landing, the drone flies back to its
+start position by itself; do not add a goto for the way back.
 To make a task wait until a task of ANOTHER drone is finished, add "after": ["<task id>"].
 Use "after" only when the dispatcher asks for an order between drones ("then", "after that", "once ... has arrived").
 If the dispatcher asks for things "at the same time", do not use "after".
@@ -166,8 +168,9 @@ ALLOCATION_V3 = """HOW TO CHOOSE DRONES
 - Deliveries need a drone that can carry; inspections need a drone that can inspect (it has a camera).
 - A drone carries one parcel at a time; the parcel mass must not exceed the drone's payload limit.
 - The whole route of a drone must be shorter than its range. The range already keeps the battery reserve.
-  Delivery: start -> parcel -> destination, plus pickup and drop-off. Inspection: start -> object, plus its camera flight.
-- Prefer the suitable drone closest to the parcel or object that has enough range.
+  Delivery: start -> parcel -> destination -> back to start, plus pickup and drop-off.
+  Inspection: start -> object, plus its camera flight, -> back to start.
+- Prefer the suitable drone with the shortest whole route, including the way back to its start.
 - URGENT parcels go first: never make an urgent parcel wait for a normal one.
 - Never fly to a place inside a closed no-fly zone. If the dispatcher asks for one, refuse and say when it opens.
 - Use only places, parcels and inspection objects that appear in the state. If something the dispatcher names does
@@ -204,7 +207,9 @@ def world_state_text_v2(world):
     lines.append("Inspection objects:")
     for o in world.get("inspection_objects", []):
         length, dwell = geometry.inspection_cost(o)
-        cost = length + dwell * per_s_in_m                   # hovering expressed as metres of range
+        pts = geometry.inspection_points(o)
+        climb = abs(pts[0][2] - lim.get("default_altitude_m", 0.5)) + abs(pts[-1][2] - lim.get("default_altitude_m", 0.5))
+        cost = length + climb + dwell * per_s_in_m           # climb and hovering expressed as metres of range
         lines.append(f"- {o['name']}: {o['label']}, at x={o['x']}, y={o['y']}; its camera flight uses {cost:.1f} m of range")
     lines.append("No-fly zones:")
     for z in world.get("no_fly_zones", []):
@@ -212,7 +217,8 @@ def world_state_text_v2(world):
         state = geometry.zone_closed(z) or "open"
         lines.append(f"- {z['name']} ({z['reason']}): {state}" + (f"; contains {', '.join(inside)}" if inside else ""))
     lines.append(f"Every drone must land with at least {lim['reserve_pct']}% battery; the range above already includes this. "
-                 f"Pickup and drop-off together use {service_m:.1f} m of range.")
+                 f"Pickup and drop-off together use {service_m:.1f} m of range."
+                 + (" The flight back to the start position counts against the range." if lim.get("return_to_start") else ""))
     return "\n".join(lines)
 
 
@@ -237,21 +243,22 @@ EXAMPLES_V3 = [
 
 
 def default_prompt(world):
-    # v3.1 (after eval-v2): place labels and "reasoning always required" (exact v3 of eval-v2: commit 482eb0a);
-    # v3.2 (after eval-v2.1): examples that appear in no test set
-    return "v3.2" if world.get("version") == 2 else "v2"
+    # v3.1 (after eval-v2): place labels and "reasoning always required" (exact v3 of eval-v2: tag eval-v2);
+    # v3.2 (after eval-v2.1): examples that appear in no test set (exact text: tag prompt-v3.2);
+    # v3.3 (6 Dec 2026): drones return to their start position; ranges and examples include the way back
+    return "v3.3" if world.get("version") == 2 else "v2"
 
 
 def example_requests(version):
     """Requests used as examples in a prompt version (to keep them out of every test set)."""
-    return [r for r, _ in (EXAMPLES_V32 if version == "v3.2" else EXAMPLES_V3 if version.startswith("v3") else [])]
+    return [r for r, _ in (EXAMPLES_V32 if version in ("v3.2", "v3.3") else EXAMPLES_V3 if version.startswith("v3") else [])]
 
 
 def build_messages(request, world, version="v2"):
-    if version in ("v3", "v3.1", "v3.2"):
+    if version in ("v3", "v3.1", "v3.2", "v3.3"):
         system = "\n\n".join([ROLE_V3, RULES_V3, ALLOCATION_V3])
         parts = [f"EXAMPLE {i}\nRequest: {req}\nAnswer: {json.dumps(_example_file(f))}"
-                 for i, (req, f) in enumerate(EXAMPLES_V32 if version == "v3.2" else EXAMPLES_V3, 1)]
+                 for i, (req, f) in enumerate(EXAMPLES_V32 if version in ("v3.2", "v3.3") else EXAMPLES_V3, 1)]
         examples = "\n\n".join(parts) + "\n(The examples only show the format; plan the new request from the current state.)"
         user = world_state_text_v2(world) + "\n\n" + examples + "\n\nREQUEST\n" + request
         return [{"role": "system", "content": system}, {"role": "user", "content": user}]
@@ -406,8 +413,8 @@ def main():
     ap.add_argument("--ctx", type=int, default=4096, help="context window in tokens; smaller uses less GPU memory (prompt is ~1,250)")
     ap.add_argument("--show-prompt", action="store_true")
     ap.add_argument("--allocator", action="store_true", help="world v2: code chooses the drones (RQ3), the LLM the jobs")
-    ap.add_argument("--prompt", choices=["v1", "v2", "v3.1", "v3.2"], help="prompt version (v1 = first run on 15 Nov; "
-                    "default: v2 for world v1, v3.2 for world v2)")
+    ap.add_argument("--prompt", choices=["v1", "v2", "v3.3"], help="prompt version (v1 = first run on 15 Nov; "
+                    "default: v2 for world v1, v3.3 for world v2; earlier v3.x: git tags eval-v2, prompt-v3.2)")
     ap.add_argument("--tag", help="label for this run in the log, e.g. v2-qwen3-4b (default: the prompt version)")
     ap.add_argument("--fly", action="store_true", help="fly the mission if it is executable")
     ap.add_argument("--correct", type=int, default=0, help="Task 4: max. correction rounds with validator feedback (0 = off)")

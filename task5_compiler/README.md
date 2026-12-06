@@ -64,6 +64,10 @@ compiled exactly as before (checked: identical trajectories for `cross_test_miss
 - **Final battery check:** waiting that the compiler adds in the air costs battery the validators could not know.
   After planning, the battery at landing is recomputed for the final timeline; below the reserve, the plan is refused.
 
+**Return to start (6 Dec 2026):** with `return_to_start` in the world, every drone gets a return leg to its start
+position before it lands. The final battery check uses the distance of the waypoints actually flown and the time
+standing still (tolerance 0.5 percentage points for grid and time-step rounding).
+
 Two changes to the repair, needed because straight legs can share a corridor in opposite directions:
 
 - the drone that flies *into* the conflict is delayed (before: the one whose leg started later, even if it was

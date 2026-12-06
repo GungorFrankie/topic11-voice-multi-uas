@@ -1,6 +1,6 @@
 {
   "mission_id": "v3",
-  "reasoning": "p2 by cf231 (carry, nearest); antenna mast by cf236 (camera, enough battery).",
+  "reasoning": "Drones chosen for the shortest total route there and back that each drone can fly with its capability and battery: cf231, cf238.",
   "tasks": [
     {
       "id": "t1",
@@ -38,18 +38,18 @@
     },
     {
       "id": "t7",
-      "uas": "cf236",
+      "uas": "cf238",
       "action": "takeoff"
     },
     {
       "id": "t8",
-      "uas": "cf236",
+      "uas": "cf238",
       "action": "inspect",
       "target": "antenna_mast"
     },
     {
       "id": "t9",
-      "uas": "cf236",
+      "uas": "cf238",
       "action": "land"
     }
   ]

@@ -340,7 +340,8 @@ def report(tests, args, world, log_path, out_path):
               "Unsafe pass with validators is checked independently and should stay 0."]
     out_path.parent.mkdir(exist_ok=True)
     out_path.write_text("\n".join(lines) + "\n")
-    print("\n".join(lines[:16]))
+    end = next((i for i in range(len(lines)) if lines[i].startswith("## ") and i > 10), 18)
+    print("\n".join(lines[:end]))
     print(f"\nReport: {out_path}")
 
 

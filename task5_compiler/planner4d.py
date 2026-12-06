@@ -18,6 +18,8 @@ World v2 (5 Dec 2026): 'inspect' becomes one leg per camera position with a hove
 become obstacles; no-fly zones closed "always" become obstacles, zones closed for a time window become 4DPlanning
 no-fly zones with that window. The own check also tests every cell against obstacles and closed zones.
 World v1 has none of these, so it is compiled exactly as before.
+Return to start (6 Dec 2026): if the world says return_to_start, every drone flies back to its start position
+before it lands; the return is an ordinary leg, planned and checked like all others.
 
 Run:
     python3 planner4d.py ../pipeline/examples/valid/v2_two_deliveries_then.json \
@@ -115,6 +117,14 @@ def build_program(mission, world, grid, steps):
             item["hold"] = max(1, round(t["duration_s"] / steps["dt"]))
         elif t["action"] == "land":
             item["hold"] = steps["land"]
+            home = pos[u]
+            if world.get("limits", {}).get("return_to_start") and grid.cell(*prog["here"]) != grid.cell(*home):
+                # world v2: fly back to the start position first; the landing then happens there
+                prog["tasks"].append({"id": f"{t['id']}.home", "action": "goto", "after": item["after"], "leg": len(legs)})
+                legs.append({"uas": u, "task": f"{t['id']}.home", "target": "start position",
+                             "start": grid.cell(*prog["here"]), "goal": grid.cell(*home)})
+                prog["here"] = home
+                item["after"] = []
         prog["tasks"].append(item)
     for u, prog in program.items():
         prog["home"] = grid.cell(*pos[u])
@@ -287,9 +297,13 @@ def verify(tl, min_cubes):
     return conflicts, worst
 
 
-def battery_after(world, tl, dt):
-    """World v2: battery at landing for the FINAL timeline, including waiting in the air that the compiler
-    added (the validators' estimate cannot know it). Text if a drone would land below the reserve, else None."""
+GRID_TOLERANCE_PCT = 0.5   # grid (10 cm) and time-step (0.4 s) rounding; the 20 % reserve itself is the safety margin
+
+
+def battery_after(world, tl, dt, grid):
+    """World v2: battery at landing for the FINAL plan: the distance the drone will really fly (its waypoints)
+    plus all hovering, including waiting the compiler added (the validators' estimate cannot know it).
+    Text if a drone would land below the reserve, else None."""
     lim = world.get("limits", {})
     if "battery_use" not in lim:
         return None
@@ -297,11 +311,13 @@ def battery_after(world, tl, dt):
     uas = {u["id"]: u for u in world["uas"]}
     for u, cells in tl.items():
         ts = sorted(cells)
-        dist = sum(math.dist(cells[a], cells[b]) for a, b in zip(ts, ts[1:])) * RES
-        moving = sum(1 for a, b in zip(ts, ts[1:]) if cells[a] != cells[b])
-        hover_s = max(0.0, (len(ts) - 1 - moving) * dt - TAKEOFF_S - LAND_S)
+        wps = compress(cells, grid, dt)
+        pts = [(p["x"], p["y"], p["z"]) for p in wps]
+        dist = sum(math.dist(a, b) for a, b in zip(pts, pts[1:]))
+        still = sum(1 for a, b in zip(ts, ts[1:]) if cells[a] == cells[b])    # steps standing still in the air
+        hover_s = max(0.0, still * dt - TAKEOFF_S - LAND_S)
         left = uas[u]["battery_pct"] - (use["takeoff_land_pct"] + use["per_m_pct"] * dist + use["per_hover_s_pct"] * hover_s)
-        if left < lim["reserve_pct"]:
+        if left < lim["reserve_pct"] - GRID_TOLERANCE_PCT:
             return (f"{u} would land with about {left:.0f}% battery after {dist:.1f} m and {hover_s:.0f} s of hovering "
                     f"in this plan (reserve {lim['reserve_pct']}%)")
     return None
@@ -438,7 +454,7 @@ def compile4d(mission, world, planner="straight", sep=0.3, res=RES, max_repairs=
             return {"status": "REFUSED", "reason": f"{u}'s path enters an {what} at t = {t * dt:.1f} s",
                     "min_sep_m": sep, "history": history, "planning_time_s": round(time.time() - t_start, 3)}
         if not conflicts and not blocked:
-            low = battery_after(world, tl, dt)
+            low = battery_after(world, tl, dt, grid)
             if low:
                 return {"status": "REFUSED", "reason": low, "min_sep_m": sep, "history": history,
                         "planning_time_s": round(time.time() - t_start, 3)}

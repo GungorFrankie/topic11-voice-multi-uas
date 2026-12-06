@@ -164,13 +164,55 @@ Two ways it appears in the reports:
 5. Errors of meaning do not change: "emergency room" vs. ER, ignored "then", replaced objects, invented facts.
 6. Unsafe passes with validators stay 0.
 
-Runs (prompt and validators frozen after this; tag `prompt-v3.2`):
+Runs with prompt v3.2 (no return yet; tag `prompt-v3.2`): `eval-v3.2`, `eval-v3.2-new`, `eval-v3.2-alloc`,
+`eval-v3.2-alloc-new`.
+
+## Return to the start position (v3.3, 6 Dec 2026)
+
+Requirement from the team: after its mission, every drone flies back to its start position and lands there, as a
+real fleet returns to its pads. World v2 has `"return_to_start": true`; world v1 is unchanged.
+
+- **Code adds the return, not the model:** the mission language is unchanged. `geometry.py` counts the way back, so the
+  battery rule E1, the allocator, scoring and the safety check all include it; the 4D compiler adds a return leg before
+  each landing, planned and checked like every other leg.
+- **Prompt v3.3:** says that drones fly back by themselves, that the way back counts against the range, and to prefer
+  the drone with the shortest whole route; the inspection flights in the prompt include the climb to the camera height.
+  The model's range arithmetic and rule E1 agree on all 132 single jobs.
+- **Examples:** the allocator re-chose the drones of three world v2 examples (with the way back, cf236 no longer has
+  the battery for the antenna mast).
+- **Compiler battery check:** now uses the distance the drone really flies (its waypoints) and the time it really
+  stands still, with a tolerance of 0.5 percentage points for grid and time-step rounding; before, it counted the
+  cube-by-cube path, which overstated the distance.
+- **Effect on the test sets:** no possible request becomes impossible, so the expected outcomes stay valid. But the
+  rule "nearest suitable drone" is no longer almost always the best: in 17 of 41 possible requests of the main set it
+  is not, up to 1.5 × the best distance. Allocation becomes a real decision for RQ3 without a second layout.
+- **Checked:** 68/68 ideal missions valid, correct and safe; 46/46 scrambled missions repaired by the allocator; a
+  plan flown against the simulator stand-in ended with both drones back at their start, 8/8 camera positions. The
+  straight-line test planner flies some ways home through obstacles (refused, fail closed); 4DPlanning plans around them.
+- **Practical benefit:** after a flight the drones are back at their start positions, so the next mission can fly
+  without restarting the simulator.
+
+**Allocator fix (found in eval-v3.2-alloc):** the allocator also moved incomplete chains. Example: the model wrote
+t1-t5 for cf231 and a stray `land` for the non-existent cf311; the allocator gave cf231's job to cf233 and the lone
+`land` to cf231, so the feedback named drones the model had not chosen and hid the real error (cf311 does not exist),
+and the corrections looped. Now only complete chains (one takeoff first, one land last) are moved; otherwise the
+mission is left unchanged and the validators report the model's own mistake. eval-v3.2-alloc and eval-v3.2-alloc-new
+were run with the faulty version and are not used for RQ3; the offline setting "allocator k=0" in eval-v3.2 is
+affected only for first answers with incomplete chains (they are refused either way).
+
+**Prompt wording:** in eval-v3.2 the model sometimes ended an inspection drone without `land` and kept doing so in
+every correction round. The return rule therefore says explicitly that every drone still ends with its own `land`.
+
+**Additional hypothesis (written before the runs):** 7. With the way back counted, the gap between the model's drone
+choice and the best assignment is larger than in eval-v2.1, and the allocator closes it.
+
+Runs (prompt and validators frozen after this; tag `prompt-v3.3`):
 
 ```bash
-python3 run_eval.py --world world_v2.json --tag eval-v3.2
-python3 run_eval.py --world world_v2.json --tests commands_eval_v2_new.txt --tag eval-v3.2-new
-python3 run_eval.py --world world_v2.json --allocator --tag eval-v3.2-alloc
-python3 run_eval.py --world world_v2.json --tests commands_eval_v2_new.txt --allocator --tag eval-v3.2-alloc-new
+python3 run_eval.py --world world_v2.json --tag eval-v3.3
+python3 run_eval.py --world world_v2.json --tests commands_eval_v2_new.txt --tag eval-v3.3-new
+python3 run_eval.py --world world_v2.json --allocator --tag eval-v3.3-alloc
+python3 run_eval.py --world world_v2.json --tests commands_eval_v2_new.txt --allocator --tag eval-v3.3-alloc-new
 ```
 
 ## Not done yet
@@ -178,5 +220,4 @@ python3 run_eval.py --world world_v2.json --tests commands_eval_v2_new.txt --all
 - Flight subset for RQ4: about 10 correct missions from eval-v2 (two or three drones at once, each inspection
   pattern, a route past the helipad area, a "then" mission).
 - Spoken versions of the requests (RQ1) and runs with 2 and 4 drones (RQ4).
-- A second layout where allocation is harder (optional, to be decided).
 - Sequences where one request changes the state for the next (the current dynamic tests set the state per request).

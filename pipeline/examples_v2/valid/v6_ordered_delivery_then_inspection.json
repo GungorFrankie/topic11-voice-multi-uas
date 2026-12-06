@@ -1,7 +1,7 @@
 {
   "_note": "prompt v3.2 example 1 (request in no test set)",
   "mission_id": "example-1",
-  "reasoning": "cf231 can carry and is nearest to depot_b; cf235 is the nearest camera drone to the solar roof and starts after the drop-off.",
+  "reasoning": "Drones chosen for the shortest total route there and back that each drone can fly with its capability and battery: cf231, cf238.",
   "tasks": [
     {
       "id": "t1",
@@ -39,7 +39,7 @@
     },
     {
       "id": "t7",
-      "uas": "cf235",
+      "uas": "cf238",
       "action": "takeoff",
       "after": [
         "t5"
@@ -47,13 +47,13 @@
     },
     {
       "id": "t8",
-      "uas": "cf235",
+      "uas": "cf238",
       "action": "inspect",
       "target": "solar_roof"
     },
     {
       "id": "t9",
-      "uas": "cf235",
+      "uas": "cf238",
       "action": "land"
     }
   ]

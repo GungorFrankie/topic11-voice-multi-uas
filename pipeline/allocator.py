@@ -14,6 +14,9 @@ How it works:
      route of this chain) with the smallest total flight distance; all assignments are tried (fine for 8 drones).
   4. Task ids, order and 'after' stay as the model wrote them; only the "uas" fields change.
   5. If no assignment works, the mission is returned unchanged: the validators refuse it or send feedback (fail closed).
+  6. Only complete chains are moved (exactly one takeoff first, exactly one land last). If any chain is incomplete,
+     the mission is returned unchanged, so the validators report the model's own mistake. (Moving a stray "land"
+     of a non-existent drone to a real one hid the real error and made corrections loop; fixed 6 Dec 2026.)
 
 Refusals (empty task lists) are not touched. World v1 is not supported (identical drones, nothing to allocate).
 """
@@ -31,6 +34,12 @@ def chains(mission):
     for t in mission.get("tasks", []):
         out.setdefault(t.get("uas"), []).append(t)
     return out
+
+
+def complete(chain):
+    acts = [t.get("action") for t in chain]
+    return len(acts) >= 2 and acts[0] == "takeoff" and acts[-1] == "land" \
+        and acts.count("takeoff") == 1 and acts.count("land") == 1
 
 
 def named_drones(request, world):
@@ -69,6 +78,8 @@ def allocate(mission, world, request=""):
     if world.get("version") != 2 or not mission or not mission.get("tasks"):
         return mission, "nothing to allocate"
     groups = chains(mission)
+    if not all(complete(c) for c in groups.values()):
+        return mission, "incomplete chain; drones kept so the validators report the model's mistake"
     fixed = named_drones(request, world)
     free_chains = [u for u in groups if u not in fixed]
     pool = [u for u in world["uas"] if u["id"] not in fixed]
