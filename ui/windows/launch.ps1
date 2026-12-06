@@ -11,22 +11,32 @@ function Show-Error([string]$m) {
     [System.Windows.Forms.MessageBox]::Show($m, "Topic 11 Mission Planner", "OK", "Error") | Out-Null
 }
 
-$url = "http://localhost:$Port"
-function Test-Panel {
-    try {
-        $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 "$url/api/state"
-        return $r.StatusCode -eq 200
-    } catch { return $false }
+# The panel is probed with a plain TCP connect (no web proxy, no IPv6 delay as with Invoke-WebRequest).
+function Test-Port([string]$hostName) {
+    $c = New-Object System.Net.Sockets.TcpClient
+    try { return ($c.ConnectAsync($hostName, $Port).Wait(800) -and $c.Connected) }
+    catch { return $false }
+    finally { $c.Close() }
 }
+function Find-Panel {
+    if (Test-Port "127.0.0.1") { return "http://127.0.0.1:$Port" }
+    if (Test-Port "::1") { return "http://localhost:$Port" }
+    return $null
+}
+
+# A second double-click while the first is still starting the panel does nothing.
+$mutex = New-Object System.Threading.Mutex($false, "Local\Topic11PanelLauncher")
+if (-not $mutex.WaitOne(0)) { Log "another launch is still starting the panel; this one exits"; exit 0 }
 
 try {
     Log "launch: distro=$Distro repo=$Repo port=$Port"
-    if (-not (Test-Panel)) {
+    $url = Find-Panel
+    if (-not $url) {
         Log "panel not answering; starting it in WSL"
         $wslArgs = @("-d", $Distro, "--cd", $Repo, "--exec", "bash", "ui/windows/start_panel.sh", "$Port")
         Start-Process -WindowStyle Hidden -FilePath "wsl.exe" -ArgumentList $wslArgs
         $clock = [Diagnostics.Stopwatch]::StartNew()
-        while (-not (Test-Panel)) {
+        while (-not ($url = Find-Panel)) {
             if ($clock.Elapsed.TotalSeconds -gt 45) {
                 $tail = (& wsl.exe -d $Distro --cd $Repo --exec tail -n 12 ui/logs/panel.log) -join "`n"
                 Log "panel did not answer within 45 s. panel.log:`n$tail"
@@ -34,9 +44,12 @@ try {
                             "Start it by hand to see the error:  bash ui/windows/start_panel.sh  (in the repository)")
                 exit 1
             }
-            Start-Sleep -Milliseconds 700
+            Start-Sleep -Milliseconds 500
         }
-        Log ("panel answering after {0:N1} s" -f $clock.Elapsed.TotalSeconds)
+        Log ("panel answering at $url after {0:N1} s" -f $clock.Elapsed.TotalSeconds)
+        Start-Sleep -Milliseconds 300
+    } else {
+        Log "panel already running at $url"
     }
 
     $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
