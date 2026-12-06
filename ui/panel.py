@@ -2,7 +2,7 @@
 """
 panel.py - local control panel for the Topic 11 pipeline (opens in the browser).
 
-    python3 ui/panel.py                 # then open http://127.0.0.1:8765 (opened automatically)
+    python3 ui/panel.py                 # then open http://127.0.0.1:8600 (opened automatically)
 
 Simulator: choose the scene (world 1 or the campus of world v2), start and stop Webots, see all eight drones.
 Mission:   type a request -> local LLM + validators with correction rounds -> 4D compiler -> fly in Webots,
@@ -14,7 +14,7 @@ fly_4d.py), so every run is the same as on the command line and is logged to the
 Only the Python standard library and `requests` are needed; it listens on 127.0.0.1 only.
 
 Options: --sim DIR (simulator, default ~/FEDT-Bigrid-UAS/cps.asset.crazyflie), --planner PATH (4DPlanning
-preflight_plan), --port 8765, --no-browser.
+preflight_plan), --port 8600, --no-browser.
 """
 import argparse
 import json
@@ -458,7 +458,7 @@ def main():
     ap = argparse.ArgumentParser(description="Local control panel: simulator, missions, live map.")
     ap.add_argument("--sim", default=str(Path.home() / "FEDT-Bigrid-UAS" / "cps.asset.crazyflie"))
     ap.add_argument("--planner", default=str(Path.home() / "4DPlanning" / "preflight_plan"))
-    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--port", type=int, default=8600)
     ap.add_argument("--no-browser", action="store_true")
     args = ap.parse_args()
     panel = Panel(args)

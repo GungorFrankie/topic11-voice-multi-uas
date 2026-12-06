@@ -5,7 +5,7 @@ request, preview it and fly it with a live map.
 
 ```bash
 cd ~/topic11-voice-multi-uas
-python3 ui/panel.py              # opens http://127.0.0.1:8765 in the browser
+python3 ui/panel.py              # opens http://127.0.0.1:8600 in the browser
 ```
 
 Needs Ollama (`ollama serve`) for planning and the simulator for flying. Only the Python standard library and
@@ -16,7 +16,7 @@ panel keeps running and can be stopped later from the panel or from its terminal
 |---|---|---|
 | `--sim DIR` | `~/FEDT-Bigrid-UAS/cps.asset.crazyflie` | simulator folder |
 | `--planner PATH` | `~/4DPlanning/preflight_plan` | 4DPlanning; without it, choose "straight lines" |
-| `--port N` | 8765 | |
+| `--port N` | 8600 | not 8765, 8080 or 5000–5007: the simulator uses those |
 | `--no-browser` | | do not open the browser |
 
 ## Simulator tab

@@ -98,11 +98,11 @@ missing. The scripts and the test stand-ins in [`tests/mocks/`](tests/mocks/) al
 
 ## Usage
 
-**Control panel (browser):** `python3 ui/panel.py` opens a local page (http://127.0.0.1:8765). Simulator tab: choose
+**Control panel (browser):** `python3 ui/panel.py` opens a local page (http://127.0.0.1:8600). Simulator tab: choose
 world 1 or the world v2 campus scene, start and stop Webots (optionally without the 3D window), see all eight drones.
 Mission tab: type a request, follow the model's answers and the validator messages round by round, see the mission
 and the 4D plan, preview the plan on a top-down map, and fly it with live drone positions. It calls the same code as
-the commands below and logs to the same files. Options: `--sim DIR`, `--planner PATH`, `--port 8765`. Details:
+the commands below and logs to the same files. Options: `--sim DIR`, `--planner PATH`, `--port 8600`. Details:
 [ui/README.md](ui/README.md).
 
 
