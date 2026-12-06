@@ -77,6 +77,8 @@ class Simulator:
         try:
             if self.wbt().read_bytes() == self.wbt("crazyflie_campus.wbt").read_bytes():
                 return "v2"
+            if "campus" in self.wbt().read_text(errors="ignore")[:2000].lower():
+                return "modified"                        # a campus scene that is not the current campus file
             r = subprocess.run(["git", "-C", str(self.dir), "diff", "--quiet", "HEAD", "--", str(SCENE / "crazyflie.wbt")])
             return "v1" if r.returncode == 0 else "modified"
         except OSError:
@@ -89,6 +91,10 @@ class Simulator:
             shutil.copyfile(self.wbt("crazyflie_campus.wbt"), self.wbt())
         else:
             subprocess.run(["git", "-C", str(self.dir), "checkout", "--", str(SCENE / "crazyflie.wbt")], check=True)
+            if self.scene() != "v1":                     # git itself holds a campus scene as the default world
+                raise RuntimeError("the default world in the simulator's git repository is a campus scene (an earlier "
+                                   "commit overwrote crazyflie.wbt). Apply sim_world_v2_restore_default.patch, commit it, "
+                                   "then start again.")
         self.say(f"scene set to {WORLD_NAMES[world]}")
 
     # -- drones
