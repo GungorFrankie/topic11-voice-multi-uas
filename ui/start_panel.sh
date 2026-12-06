@@ -16,4 +16,4 @@ mkdir -p ui/logs
         echo "Ollama is not running and the ollama command was not found; planning will fail."
     fi
 } >> ui/logs/panel.log 2>&1
-exec python3 ui/panel.py --no-browser --port "$PORT" >> ui/logs/panel.log 2>&1
+exec python3 ui/panel.py --no-browser --exit-when-closed --port "$PORT" >> ui/logs/panel.log 2>&1

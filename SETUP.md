@@ -184,7 +184,7 @@ bash ui/install_desktop.sh
 - **Linux:** creates the same entry in the applications menu and on the desktop.
 
 **Check:** double-click the icon. After a few seconds the panel opens; the chips at the top show the simulator,
-the scene, Ollama and 4DPlanning. The panel keeps running when its window is closed; the **Quit** button stops it.
+the scene, Ollama and 4DPlanning. Closing the window stops the panel a few seconds later (not while an evaluation, a flight or a simulator started from the panel is still running).
 Run `bash ui/install_desktop.sh` again after moving or updating the repository. How to use the panel:
 [ui/README.md](ui/README.md).
 

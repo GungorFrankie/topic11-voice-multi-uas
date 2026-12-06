@@ -9,6 +9,8 @@
 - **Export / import in the Evaluation tab:** reports as a table (CSV, JSON) or as a ZIP archive with the run logs
   (optionally every prompt and answer); an exported archive can be imported on another computer. Print / save as PDF
   for the report on screen.
+- **Closing the panel window stops the panel** (desktop icon, `--exit-when-closed`), like Quit; not while an
+  evaluation, a flight or a simulator started from the panel is still running, and not on a reload.
 
 ## Version 1.0 (6 December 2026)
 

@@ -304,6 +304,8 @@ const EXAMPLES = {
 let S = null, worlds = {}, mWorld = null, sWorld = null, lastJobN = 0;
 let preview = {t:0, playing:false, last:0}, mapKey = "";
 
+const PAGE = Math.random().toString(36).slice(2, 12);      // this window, for "closing the window stops the panel"
+addEventListener("pagehide", () => navigator.sendBeacon("/api/bye", PAGE));
 async function api(path, body){
   const r = await fetch(path, body === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
   return r.json();
@@ -363,7 +365,7 @@ $("#p-t").oninput = e => { preview.t = +e.target.value; preview.playing = false;
 
 // ---------------------------------------------------------------- state
 async function refresh(){
-  try { S = await api("/api/state"); } catch(e){ $("#c-sim-t").textContent = "panel server stopped"; return; }
+  try { S = await api("/api/state?page=" + PAGE); } catch(e){ $("#c-sim-t").textContent = "panel server stopped"; return; }
   const sim = S.sim;
   $("#c-sim").className = "dot " + (sim.ready ? "ok" : sim.answering || sim.busy ? "warn" : "");
   $("#c-sim-t").textContent = sim.ready ? "Simulator READY" : sim.busy === "starting" ? "Simulator starting ..." :

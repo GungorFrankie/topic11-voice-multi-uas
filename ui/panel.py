@@ -405,6 +405,11 @@ class Panel:
         self.sim, self.args = Simulator(args.sim), args
         self.job, self.n, self.ollama, self.ollama_t = None, 0, False, 0
         self.evals, self.server = EvalRunner(), None
+        # closing the window stops the panel (--exit-when-closed, used by the desktop icon): every open page polls
+        # /api/state with its own id and says goodbye when it is closed; a reload brings a new id within a second
+        self.pages, self.pages_lock, self.page_ever = {}, threading.Lock(), False
+        if getattr(args, "exit_when_closed", False):
+            threading.Thread(target=self._watch_pages, daemon=True).start()
 
     def ollama_ok(self):
         if time.time() - self.ollama_t > 5:
@@ -453,15 +458,54 @@ class Panel:
         threading.Thread(target=self.job.run, daemon=True).start()
         return True, "started"
 
+    def page_seen(self, page):
+        if page:
+            with self.pages_lock:
+                self.pages[page], self.page_ever = time.time(), True
+
+    def page_closed(self, page):
+        with self.pages_lock:
+            self.pages.pop(page, None)
+        if getattr(self.args, "exit_when_closed", False):
+            threading.Timer(4.0, self._exit_if_unused).start()   # a reload shows up again within a second
+
+    def _busy(self):
+        if self.evals.running():
+            return "An evaluation is running. Stop it (or let it finish) before quitting the panel."
+        if self.sim.proc and self.sim.proc.poll() is None:
+            return "The simulator started from the panel is running. Stop it first."
+        if self.job and self.job.fly_proc and self.job.fly_proc.poll() is None:
+            return "A flight is running."
+        return None
+
+    def _exit_if_unused(self, window=120):
+        """Stop the server when no page has been open for a while and nothing the panel started still runs.
+        A minimised window still polls (browsers slow it down to about once a minute), so 'window' is 2 minutes."""
+        with self.pages_lock:
+            now = time.time()
+            self.pages = {k: t for k, t in self.pages.items() if now - t < window}
+            open_pages = len(self.pages)
+        if open_pages or self._busy() or not self.server:
+            return
+        threading.Timer(0.2, self.server.shutdown).start()
+
+    def _watch_pages(self):
+        """Every 30 s: once a page has been open, stop when none is open any more and nothing still runs. This also
+        stops the panel after an evaluation that outlasted its window, and after a browser crash (no goodbye)."""
+        while True:
+            time.sleep(30)
+            try:
+                if self.page_ever:                       # never before the first window has opened
+                    self._exit_if_unused()
+            except Exception as e:                       # the watchdog must not die
+                print(f"page watchdog: {e}", file=sys.stderr, flush=True)
+
     def quit(self):
         """Stop the panel server. Refused while something the panel started still runs: when the panel's WSL
         session ends, WSL may shut down and stop that work too."""
-        if self.evals.running():
-            return False, "An evaluation is running. Stop it (or let it finish) before quitting the panel."
-        if self.sim.proc and self.sim.proc.poll() is None:
-            return False, "The simulator started from the panel is running. Stop it first."
-        if self.job and self.job.fly_proc and self.job.fly_proc.poll() is None:
-            return False, "A flight is running."
+        busy = self._busy()
+        if busy:
+            return False, busy
         threading.Timer(0.5, self.server.shutdown).start()
         return True, "Panel closed. You can close this window; the desktop icon starts it again."
 
@@ -501,6 +545,8 @@ def make_handler(panel):
             if path in ("/", "/index.html"):
                 return self.send(page.read_bytes(), ctype="text/html; charset=utf-8")
             if path == "/api/state":
+                from urllib.parse import parse_qs, urlparse
+                panel.page_seen(parse_qs(urlparse(self.path).query).get("page", [""])[0][:40])
                 return self.send(panel.state())
             if path.startswith("/api/world/") and path.rsplit("/", 1)[1] in WORLDS:
                 return self.send(panel.world(path.rsplit("/", 1)[1]))
@@ -532,6 +578,9 @@ def make_handler(panel):
 
         def do_POST(self):
             n = int(self.headers.get("Content-Length") or 0)
+            if self.path == "/api/bye":                  # sent by a page that is being closed (or reloaded)
+                panel.page_closed(self.rfile.read(min(n, 100)).decode(errors="ignore").strip())
+                return self.send({"ok": True})
             if self.path == "/api/evals/import":         # body = the ZIP archive itself
                 if n > evals_mod.IMPORT_MAX:
                     return self.send({"ok": False, "message": "archive larger than 300 MB"})
@@ -569,6 +618,9 @@ def main():
     ap.add_argument("--planner", default=str(Path.home() / "4DPlanning" / "preflight_plan"))
     ap.add_argument("--port", type=int, default=8600)
     ap.add_argument("--no-browser", action="store_true")
+    ap.add_argument("--exit-when-closed", action="store_true",
+                    help="stop the panel a few seconds after its last window is closed (desktop icon); never while an "
+                         "evaluation, a flight or a simulator started from the panel is running")
     args = ap.parse_args()
     panel = Panel(args)
     try:

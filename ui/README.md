@@ -20,10 +20,12 @@ bash ui/install_desktop.sh
 | Opens the panel in | a Chrome app window (own window and taskbar icon, no tabs); default browser without Chrome | Chrome or Chromium app window; default browser otherwise |
 
 A double-click starts the panel in the background with `ui/start_panel.sh` (and Ollama, if it is not running), then
-opens the window. When the panel is already running, it only opens the window. Closing the window does not stop the
-panel or anything it runs. The **Quit** button in the header stops the panel; it refuses while an evaluation, a
-flight or a simulator started from the panel is still running, because on Windows WSL can stop them once the panel
-is gone. The panel's output goes to `ui/logs/panel.log`. If the panel does not answer within 45 s, the icon shows the
+opens the window. When the panel is already running, it only opens the window. **Closing the window stops the panel**
+a few seconds later, like the **Quit** button in the header. Neither stops it while an evaluation, a flight or a
+simulator started from the panel is still running, because on Windows WSL can stop them once the panel is gone: the
+panel then stops by itself when that work has ended and no window is open. Reloading the page or closing one of two
+windows does not stop it. A panel started from a terminal (`python3 ui/panel.py`) keeps running until Ctrl+C or Quit;
+add `--exit-when-closed` to get the same behaviour as the icon. The panel's output goes to `ui/logs/panel.log`. If the panel does not answer within 45 s, the icon shows the
 end of that log; on Windows the launcher also writes `%LOCALAPPDATA%\Topic11Panel\launch.log`. To see an error
 directly, run `bash ui/start_panel.sh` in a terminal.
 
