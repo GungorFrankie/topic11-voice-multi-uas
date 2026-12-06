@@ -18,6 +18,8 @@ running), then opens it as a Chrome app window: its own window and taskbar icon,
 opens the window again. Closing the window does not stop the panel or anything it runs; the **Quit** button in the
 header stops the panel (refused while an evaluation, a flight or a simulator started from the panel is running,
 because WSL could stop them when the panel's session ends). The panel's own output goes to `ui/logs/panel.log`.
+If the panel does not answer within 45 s, the icon shows the end of that log in a message box; the launcher's own
+log is `%LOCALAPPDATA%\Topic11Panel\launch.log`. To see an error directly: `bash ui/windows/start_panel.sh` in WSL.
 
 From a terminal it still works as before:
 
