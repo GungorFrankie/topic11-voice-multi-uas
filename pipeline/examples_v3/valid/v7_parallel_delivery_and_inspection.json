@@ -1,39 +1,40 @@
 {
-  "mission_id": "v3",
-  "reasoning": "Drones chosen for the shortest total route there and back that each drone can fly with its capability and battery: cf231, cf238.",
+  "_note": "prompt v3.3 example 2 (request in no test set)",
+  "mission_id": "example-2",
+  "reasoning": "cf233 can carry and has the shortest route to the pharmacy and back; cf238 has a camera and is nearest to the antenna mast. No 'after': both at the same time.",
   "tasks": [
     {
       "id": "t1",
-      "uas": "cf231",
+      "uas": "cf233",
       "action": "takeoff"
     },
     {
       "id": "t2",
-      "uas": "cf231",
+      "uas": "cf233",
       "action": "goto",
-      "target": "depot_b"
+      "target": "pharmacy"
     },
     {
       "id": "t3",
-      "uas": "cf231",
+      "uas": "cf233",
       "action": "pickup",
-      "parcel": "p2"
+      "parcel": "p4"
     },
     {
       "id": "t4",
-      "uas": "cf231",
+      "uas": "cf233",
       "action": "goto",
-      "target": "hospital"
+      "target": "lab"
     },
     {
       "id": "t5",
-      "uas": "cf231",
+      "uas": "cf233",
       "action": "dropoff",
-      "parcel": "p2"
+      "parcel": "p4"
     },
     {
       "id": "t6",
-      "uas": "cf231",
+      "uas": "cf233",
       "action": "land"
     },
     {

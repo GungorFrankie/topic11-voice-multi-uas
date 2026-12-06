@@ -3,9 +3,9 @@
 validators.py - Task 4: check a Mission JSON against the language AND the world, and explain every error.
 
 Two layers (handbook B4.6):
-  schema layer   (S rules)  the FORM of each task              - from mission_schema.json (world v2: _v2)
+  schema layer   (S rules)  the FORM of each task              - from mission_schema.json (world v3: mission_schema_v3.json)
   semantic layer (A, L, P, Q rules)  the MEANING of the mission  - against world.json
-                 world v2 adds C (capability), Z (no-fly zone), E (battery) and T (priority) rules; they are
+                 world v3 adds C (capability), Z (no-fly zone), E (battery) and T (priority) rules; they are
                  only active when the world has these fields, so world v1 is checked exactly as before.
 
 Each error is one plain sentence that names the task, the rule and, where obvious, the fix.
@@ -13,7 +13,7 @@ These sentences are what the LLM gets back in the correction loop.
 
 Run on a file:   python3 validators.py examples/semantic_errors/s2_low_battery.json
 Run all examples: python3 validators.py --examples
-World v2:         python3 validators.py --world world_v2.json --examples      (examples_v2/)
+World v3:         python3 validators.py --world world_v3.json --examples      (examples_v3/)
 """
 import argparse
 import difflib
@@ -30,8 +30,8 @@ def validate(mission, world):
     """Return a list of errors: dicts with rule, task, message. Empty list = valid."""
     from check_missions import schema_errors
     found = schema_errors(mission, world)
-    if world.get("version") == 2:
-        found = list(dict.fromkeys(found))          # world v2: the same message only once (v1 unchanged)
+    if world.get("version") == 3:
+        found = list(dict.fromkeys(found))          # world v3: the same message only once (v1 unchanged)
     errs = [{"rule": "S1/S2", "task": "", "message": e} for e in found]
     if errs:
         return errs                     # meaning cannot be checked if the form is broken
@@ -42,17 +42,17 @@ def validate(mission, world):
     place = {p["name"]: (p["x"], p["y"]) for p in world["places"]}
     parcels = {p["id"]: p for p in world["parcels"]}
     objects = {o["name"]: o for o in world.get("inspection_objects", [])}
-    limit = world["limits"].get("min_battery_pct")          # world v1: fixed limit; world v2: battery per route (E1)
+    limit = world["limits"].get("min_battery_pct")          # world v1: fixed limit; world v3: battery per route (E1)
     reserve = world["limits"].get("reserve_pct", 0)
-    v2 = "battery_use" in world["limits"]
+    v3 = "battery_use" in world["limits"]
     usable = sorted(u for u, d in uas.items() if d["status"] == "idle"
-                    and (geometry.range_m(world, d) > 0 if v2 else d["battery_pct"] >= limit))
+                    and (geometry.range_m(world, d) > 0 if v3 else d["battery_pct"] >= limit))
 
     def able(cap):
         return sorted(u for u in usable if cap in uas[u].get("capabilities", []))
 
     def suitable(u, exclude=()):
-        """World v2: usable drones that could fly drone u's tasks instead (capability AND battery for their own
+        """World v3: usable drones that could fly drone u's tasks instead (capability AND battery for their own
         route); used in the hints of A1, A2 and E1, so a hint never names a drone that would fail the next check."""
         mine = [x for x in tasks if x.get("uas") == u]
         needs = {c for x in mine for c in [{"pickup": "carry", "dropoff": "carry", "inspect": "inspect"}.get(x.get("action"))] if c}
@@ -79,14 +79,14 @@ def validate(mission, world):
             seen_uas.append(u)
             # A1 exists, A2 available
             if u not in uas:
-                if v2:
+                if v3:
                     needs, fits = suitable(u)
                     err("A1", t["id"], f"UAS {u} does not exist. Use a UAS that can {' and '.join(sorted(needs)) or 'fly'} "
                                        f"these tasks: {', '.join(fits) or 'none'}.")
                 else:
                     err("A1", t["id"], f"UAS {u} does not exist. Available: {', '.join(usable)}.")
             elif uas[u]["status"] != "idle":
-                if v2:      # suggest a drone that can do what this drone was given (carry and/or camera)
+                if v3:      # suggest a drone that can do what this drone was given (carry and/or camera)
                     needs, fits = suitable(u)
                     hint = f"Use another UAS that can {' and '.join(sorted(needs)) or 'fly'}: {', '.join(fits) or 'none'}" + \
                            ("" if fits else "; refuse with tasks [] and explain why")
@@ -118,7 +118,7 @@ def validate(mission, world):
                 err("L1", t["id"], f"there is no inspection object called '{t['target']}'. Do not replace it with another "
                                    f"object. If the operator asked for '{t['target']}', the request cannot be done: "
                                    f"answer with \"tasks\": [] and explain why in \"reasoning\".")
-        # C1 capability (world v2): only drones that can carry pick up parcels, only camera drones inspect
+        # C1 capability (world v3): only drones that can carry pick up parcels, only camera drones inspect
         caps = uas[u].get("capabilities") if u in uas else None
         need_cap = {"pickup": "carry", "dropoff": "carry", "inspect": "inspect"}.get(t["action"])
         if caps is not None and need_cap and need_cap not in caps and (u, need_cap) not in c1_seen:
@@ -126,7 +126,7 @@ def validate(mission, world):
             word = "carry parcels" if need_cap == "carry" else "inspect (it has no camera)"
             err("C1", t["id"], f"UAS {u} cannot {word}; it can: {', '.join(caps)}. "
                                f"Use a drone that can: {', '.join(able(need_cap)) or 'none'}.")
-        # Z1 no-fly zone (world v2): no goto or inspection inside a zone that is closed now
+        # Z1 no-fly zone (world v3): no goto or inspection inside a zone that is closed now
         if t["action"] in ("goto", "inspect"):
             pos = geometry.xy(world, t["target"])
             zone = geometry.zone_at(world, *pos) if pos else None
@@ -183,8 +183,8 @@ def validate(mission, world):
                 carrying = None
         if carrying:
             err("Q2", ts[-1]["id"], f"{u} lands while still carrying {carrying}. Add a dropoff.")
-        # E1 battery (world v2): estimated battery at landing must stay above the reserve
-        if v2 and u in uas:
+        # E1 battery (world v3): estimated battery at landing must stay above the reserve
+        if v3 and u in uas:
             dist, hover = geometry.drone_route(world, u, ts)
             used = geometry.battery_use(world, dist, hover)
             left = uas[u]["battery_pct"] - used
@@ -200,7 +200,7 @@ def validate(mission, world):
     for ts in per.values():
         for a, b in zip(ts, ts[1:]):
             need[b["id"]].add(a["id"])
-    # T1 priority (world v2): no urgent parcel may wait for the delivery of a normal one
+    # T1 priority (world v3): no urgent parcel may wait for the delivery of a normal one
     def before(tid, seen=None):
         seen = set() if seen is None else seen
         for n in need.get(tid, ()):
@@ -259,8 +259,8 @@ def main():
         errs = validate(json.loads(Path(args.mission).read_text()), world)
         print("VALID" if not errs else feedback_text(errs))
         return
-    folder = HERE / ("examples_v2" if world.get("version") == 2 else "examples")
-    groups = [("valid", True), ("errors", False)] if world.get("version") == 2 else \
+    folder = HERE / ("examples_v3" if world.get("version") == 3 else "examples")
+    groups = [("valid", True), ("errors", False)] if world.get("version") == 3 else \
              [("valid", True), ("schema_errors", False), ("semantic_errors", False)]
     wrong = 0
     for group, should_be_valid in groups:

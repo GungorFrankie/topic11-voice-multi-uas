@@ -1,6 +1,6 @@
 {
  "mission_id": "v3_test",
- "reasoning": "World v3 test: cf233 takes the blood sample (p1) from depot A to the lab; at the same time cf235 inspects the antenna mast. Both fly back to their helipads.",
+ "reasoning": "World v3 test: cf233 takes the blood sample (p1) from depot A to the lab; at the same time cf235 inspects the antenna mast. Both fly back to their start positions.",
  "tasks": [
   {
    "id": "t1",

@@ -14,7 +14,7 @@ while its path file still puts two drones in the same cube at the same time
 (two crossing drones, both start time 0). The planner is therefore used to generate paths,
 and the decision "safe or not" is made here.
 
-World v2 (5 Dec 2026): 'inspect' becomes one leg per camera position with a hover at each; inspection objects
+World v3 (5 Dec 2026): 'inspect' becomes one leg per camera position with a hover at each; inspection objects
 become obstacles; no-fly zones closed "always" become obstacles, zones closed for a time window become 4DPlanning
 no-fly zones with that window. The own check also tests every cell against obstacles and closed zones.
 World v1 has none of these, so it is compiled exactly as before.
@@ -25,8 +25,8 @@ Buildings (world v3, 6 Dec 2026): 'buildings' in the world file are obstacles up
 Run:
     python3 planner4d.py ../pipeline/examples/valid/v2_two_deliveries_then.json \
         --planner ~/4DPlanning/preflight_plan
-    python3 planner4d.py ../pipeline/examples_v2/valid/v3_delivery_and_inspection.json \
-        --world ../pipeline/world_v2.json --planner ~/4DPlanning/preflight_plan
+    python3 planner4d.py ../pipeline/examples_v3/valid/v3_delivery_and_inspection.json \
+        --world ../pipeline/world_v3.json --planner ~/4DPlanning/preflight_plan
     python3 planner4d.py MISSION.json --planner straight      # no 4DPlanning: straight-line legs
 Options: --sep 0.3 (minimum distance in m), --res (cube size; the time step follows from it), --max-repairs, --out DIR, --plot
 """
@@ -120,7 +120,7 @@ def build_program(mission, world, grid, steps):
             item["hold"] = steps["land"]
             home = pos[u]
             if world.get("limits", {}).get("return_to_start") and grid.cell(*prog["here"]) != grid.cell(*home):
-                # world v2: fly back to the start position first; the landing then happens there
+                # world v3: fly back to the start position first; the landing then happens there
                 prog["tasks"].append({"id": f"{t['id']}.home", "action": "goto", "after": item["after"], "leg": len(legs)})
                 legs.append({"uas": u, "task": f"{t['id']}.home", "target": "start position",
                              "start": grid.cell(*prog["here"]), "goal": grid.cell(*home)})
@@ -302,7 +302,7 @@ GRID_TOLERANCE_PCT = 0.5   # grid (10 cm) and time-step (0.4 s) rounding; the 20
 
 
 def battery_after(world, tl, dt, grid):
-    """World v2: battery at landing for the FINAL plan: the distance the drone will really fly (its waypoints)
+    """World v3: battery at landing for the FINAL plan: the distance the drone will really fly (its waypoints)
     plus all hovering, including waiting the compiler added (the validators' estimate cannot know it).
     Text if a drone would land below the reserve, else None."""
     lim = world.get("limits", {})

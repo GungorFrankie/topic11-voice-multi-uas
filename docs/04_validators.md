@@ -44,12 +44,12 @@ reasoning "Refused by the system …"), so nothing unsafe is flown.
 
 **What the model sees in a correction round (since 6 Dec 2026):** the original prompt (rules, fleet state, examples,
 request), its **latest** answer and the errors of that answer, not the whole history. With the whole history, long
-world v2 missions could exceed the 4096-token context in rounds 2–3; Ollama then drops the oldest non-system message
+world v3 missions could exceed the 4096-token context in rounds 2–3; Ollama then drops the oldest non-system message
 first, which is the one with the fleet state and the request. `generate_mission.py` prints a warning if a call still
-reaches the context limit. Runs before this date (eval-v1, eval-v2.x, eval-v3.2) used the whole history; in eval-v1
+reaches the context limit. eval-v1 used the whole history; in eval-v1
 the prompt is short enough that no round reached the limit.
 
-**Hints in the messages (world v2):** A1 (unknown drone), A2 (busy drone) and E1 (too little battery) suggest only
+**Hints in the messages (world v3):** A1 (unknown drone), A2 (busy drone) and E1 (too little battery) suggest only
 drones that can do these tasks: idle, with the needed capability, and with enough battery for their OWN route from
 their own start. Before, the E1 hint used the failing drone's route for every other drone. Q1 messages now say how to
 fix the structure (add a land task; one drone can do several jobs between one takeoff and one land).

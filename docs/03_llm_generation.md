@@ -14,7 +14,7 @@ operator request + world model ──► prompt ──► local LLM (Ollama) ─
 | Output format | forced to the JSON Schema (`format` = schema) | always parseable JSON |
 | Thinking | off | shorter answers and faster responses |
 | Temperature / seed | 0 / 42 | repeatable answers |
-| Context window | 4096 tokens | prompt about 1,700 tokens (world v1) or 2,300 (world v2); keeps the model mostly on the GPU; correction rounds send only the latest answer and its errors |
+| Context window | 4096 tokens | prompt about 1,700 tokens (world v1) or 2,300 (world v3); keeps the model mostly on the GPU; correction rounds send only the latest answer and its errors |
 
 ## Prompt (version v2)
 

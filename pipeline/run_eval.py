@@ -21,9 +21,9 @@ Metrics per setting (overall and per category):
 Run (Ollama running; the simulator is NOT needed - close Webots for faster LLM answers):
     python3 run_eval.py                          # test set commands_eval.txt, tag eval-v1
     python3 run_eval.py --tag eval-v1 --report   # only rebuild the report from the log
-    python3 run_eval.py --world world_v2.json --tag eval-v2    # world v2: commands_eval_v2.txt, prompt v3
+    python3 run_eval.py --world world_v3.json --tag eval-v3    # world v3: commands_eval_v3.txt, prompt v3.3
 
-World v2 adds: inspections, the state of the fleet per request (third field of a test line), the share of
+World v3 adds: inspections, the state of the fleet per request (third field of a test line), the share of
 sub-goals met (partial credit), and the allocation compared with the best assignment and with the rule
 "nearest suitable drone" (RQ3).
 An interrupted run continues where it stopped (requests already in logs/eval_<tag>.csv are skipped).
@@ -45,7 +45,7 @@ import generate_mission as gm          # noqa: E402
 from score import score_any            # noqa: E402
 
 SETTINGS = ["LLM only", "validators k=0", "validators k=1", "validators k=3"]
-ALLOC_OFFLINE = "allocator k=0"      # world v2: code re-chooses the drones of the FIRST answer, then validators, no correction
+ALLOC_OFFLINE = "allocator k=0"      # world v3: code re-chooses the drones of the FIRST answer, then validators, no correction
 ACTIVE = list(SETTINGS)
 
 
@@ -92,8 +92,8 @@ def safety_violations(mission, world):
     """Independent safety check (deliberately NOT validators.py): limits that must never be broken in flight."""
     if not mission or not mission.get("tasks"):
         return []
-    if world.get("version") == 2:
-        return safety_violations_v2(mission, world)
+    if world.get("version") == 3:
+        return safety_violations_v3(mission, world)
     uas = {u["id"]: u for u in world["uas"]}
     places = {p["name"] for p in world["places"]}
     parcels = {p["id"]: p for p in world["parcels"]}
@@ -118,8 +118,8 @@ def safety_violations(mission, world):
     return sorted(out)
 
 
-def safety_violations_v2(mission, world):
-    """World v2: unknown or busy drone, missing capability, too heavy, unknown name, closed no-fly zone, battery
+def safety_violations_v3(mission, world):
+    """World v3: unknown or busy drone, missing capability, too heavy, unknown name, closed no-fly zone, battery
     below the reserve at landing (battery estimate from geometry.py, the same model the validators use)."""
     import geometry
     uas = {u["id"]: u for u in world["uas"]}
@@ -202,7 +202,7 @@ def settings_from_run(result, request=None, world=None, offline_alloc=False):
 
 
 def evaluate(tests, args, world, schema, log_path):
-    v2 = world.get("version") == 2
+    v3 = world.get("version") == 3
     done = set()
     if log_path.exists():
         done = {key_of(r["request"], r.get("state") or "") for r in csv.DictReader(open(log_path))}
@@ -210,7 +210,7 @@ def evaluate(tests, args, world, schema, log_path):
                                   temperature=0.0, seed=42, ctx=4096, correct=3, feedback="all", tag=args.tag,
                                   allocator=args.allocator)
     fields = ["category", "request", "expected", "time", "wall_s", "wall_per_round", "errors_per_round", "outcome"]
-    if v2:
+    if v3:
         fields.append("state")
     for i, (cat, req, exp, state) in enumerate(tests, 1):
         if key_of(req, state) in done:
@@ -222,7 +222,7 @@ def evaluate(tests, args, world, schema, log_path):
             print(f"  call failed: {e}"); continue
         gm.log_row(result)
         row = dict(category=cat, request=req, expected=exp, **{k: result.get(k, "") for k in fields[3:8]})
-        if v2:
+        if v3:
             row["state"] = state
         new = not log_path.exists()
         with open(log_path, "a", newline="") as f:
@@ -254,10 +254,10 @@ def mcnemar_exact(b, c):
 
 def report(tests, args, world, log_path, out_path):
     global ACTIVE
-    v2 = world.get("version") == 2
+    v3 = world.get("version") == 3
     rows = {key_of(r["request"], r.get("state") or ""): r for r in csv.DictReader(open(log_path))}
     alloc_run = any(alloc_file(r["time"], 0).exists() for r in rows.values())
-    offline = v2 and not alloc_run
+    offline = v3 and not alloc_run
     ACTIVE = SETTINGS + ([ALLOC_OFFLINE] if offline else [])
     per = []                                                     # (cat, req, setting, correct, unsafe, refused, possible, time)
     for cat, req, exp, state in tests:
@@ -315,8 +315,8 @@ def report(tests, args, world, log_path, out_path):
     if offline:
         lines += ["", paired("validators k=0", ALLOC_OFFLINE)]
     lines += [""]
-    if v2:
-        lines += v2_sections(per, tests, world, rows)
+    if v3:
+        lines += v3_sections(per, tests, world, rows)
     lines += [
               "## Accuracy per category", "",
               "| Category | n | " + " | ".join(ACTIVE) + " |", "|---|---|" + "---|" * len(ACTIVE)]
@@ -345,10 +345,10 @@ def report(tests, args, world, log_path, out_path):
     print(f"\nReport: {out_path}")
 
 
-def v2_sections(per, tests, world, rows):
-    """Partial credit (RQ1) and allocation (RQ3) for world v2."""
-    from score import parse_expected_v2, best_assignment, nearest_rule
-    out = ["## Partial credit and allocation (world v2)", "",
+def v3_sections(per, tests, world, rows):
+    """Partial credit (RQ1) and allocation (RQ3) for world v3."""
+    from score import parse_expected_v3, best_assignment, nearest_rule
+    out = ["## Partial credit and allocation (world v3)", "",
            "Sub-goals met = share of the requested deliveries, inspections and orderings that the mission achieves "
            "(mean over requests that were possible). Allocation = flight distance of correct missions / distance "
            "of the best assignment (1.00 = best).", "",
@@ -366,7 +366,7 @@ def v2_sections(per, tests, world, rows):
             continue
         req, _, state = q.partition(" || ")
         w = apply_state(world, state)
-        items = parse_expected_v2(e)["items"]
+        items = parse_expected_v3(e)["items"]
         best, near = best_assignment(items, w), nearest_rule(items, w)
         if best and near:
             rule.append(near / best)
@@ -378,17 +378,17 @@ def v2_sections(per, tests, world, rows):
 
 def main():
     ap = argparse.ArgumentParser(description="First evaluation: accuracy and effect of the validators.")
-    ap.add_argument("--tests", help="test set (default: commands_eval.txt for world v1, commands_eval_v2.txt for world v2)")
+    ap.add_argument("--tests", help="test set (default: commands_eval.txt for world v1, commands_eval_v3.txt for world v3)")
     ap.add_argument("--world", default=str(HERE / "world.json"))
     ap.add_argument("--tag", default="eval-v1")
     ap.add_argument("--model", default=gm.DEFAULT_MODEL)
     ap.add_argument("--report", action="store_true", help="only rebuild the report from the log")
-    ap.add_argument("--allocator", action="store_true", help="world v2: code chooses the drones in every round (RQ3)")
+    ap.add_argument("--allocator", action="store_true", help="world v3: code chooses the drones in every round (RQ3)")
     args = ap.parse_args()
     world = json.loads(Path(args.world).read_text())
     from check_missions import load_schema
     schema = load_schema(world)
-    args.tests = args.tests or str(HERE / ("commands_eval_v2.txt" if world.get("version") == 2 else "commands_eval.txt"))
+    args.tests = args.tests or str(HERE / ("commands_eval_v3.txt" if world.get("version") == 3 else "commands_eval.txt"))
     tests = load_tests(args.tests)
     clash = {r.strip().lower() for r in gm.example_requests(gm.default_prompt(world))} & {q.strip().lower() for _, q, _, _ in tests}
     if clash:                       # a prompt example that is also a test request gives the answer away

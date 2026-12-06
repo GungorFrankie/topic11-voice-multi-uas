@@ -24,9 +24,9 @@ Speech input is planned for January 2027.
 | 2 Mission language | Done (schema v0.1): six actions, `after` ordering, refusal; 21 example missions | [docs/02_mission_language.md](docs/02_mission_language.md) |
 | 3 Local LLM | Done: `qwen3:4b` via Ollama, two prompt versions, first test on 8 requests | [docs/03_llm_generation.md](docs/03_llm_generation.md) |
 | 4 Validators and correction | Done: 10 rule groups, correction loop, fail closed | [docs/04_validators.md](docs/04_validators.md) |
-| 5 Mission compiler (4D) | 4DPlanning + own separation check and delay repair; world v2: inspections, obstacles, no-fly zones. Webots: two world v1 flights, first inspection (8/8 camera positions) | [`task5_compiler/`](task5_compiler/README.md) |
+| 5 Mission compiler (4D) | 4DPlanning + own separation check and delay repair; world v3: inspections, buildings, no-fly zones, return to start. Webots: two world v1 flights; campus scene for world v3 ready | [`task5_compiler/`](task5_compiler/README.md) |
 | 6 Speech-to-text | Not started (planned for January 2027) | – |
-| 7 Evaluation | eval-v1 (25 requests, world v1) and eval-v2 (51 requests, world v2 with allocation baselines). Not yet covered: UAS counts, execution success over a flight subset, spoken requests | [docs/05_results.md](docs/05_results.md) |
+| 7 Evaluation | eval-v1 (25 requests, world v1). World v3 (51 + 17 requests, allocation baselines) built and checked, not yet run. Not yet covered: UAS counts, execution success over a flight subset, spoken requests | [docs/05_results.md](docs/05_results.md) |
 
 ### Deliverables
 
@@ -67,11 +67,6 @@ test world. They show that the pipeline works; they are not yet statistically me
   passed (paired McNemar test against LLM only: p = 0.008). Most of the gain came from refusing invalid missions;
   correction turned only two invalid answers into valid missions. The remaining error is a request for a parcel
   that does not exist ("insulin"), which the model answered with a mission that passed the validators.
-- **Eval-v2, world v2 (51 requests, 5 Dec 2026):** LLM only 16/51 correct with 29 unsafe missions passed; validators
-  with up to 3 correction rounds 40/51 (78 %) with none passed and 1 false refusal (k = 0: 28/51, 17 false
-  refusals). Here correction did much of the work, because most errors were fixable (wrong drone type, too little
-  range). The model's drone choices were 19 % longer than the best assignment; a "nearest suitable drone" rule
-  was almost always the best. Details: [docs/05_results.md](docs/05_results.md#eval-v2-world-v2-5-dec-2026).
 - **Task 5 (20 Nov 2026, Webots):**
 
   | Run | Planned closest distance | Flown closest distance | Behind schedule | Tracking error mean / max |
@@ -86,10 +81,8 @@ test world. They show that the pipeline works; they are not yet statistically me
   - It can report "0 colliding pairs" while two drones share a cell, so the compiler checks separation itself.
   - It writes paths in absolute time; read as relative paths, later legs wait twice.
 
-- **First inspection in Webots (5 Dec 2026):** cf235 flew the water-tank orbit planned by 4DPlanning with obstacles
-  and the time-limited zone: 8/8 camera positions reached, tracking error 0.09 m mean.
 
-Limits: small test sets written by the team (8, 25 and 51 requests), a single model and seed, simplified Webots motion (not the real firmware), a dummy battery
+Limits: small test sets written by the team (8 and 25 requests evaluated so far), a single model and seed, simplified Webots motion (not the real firmware), a dummy battery
 value from the simulator, and no speech input yet.
 
 ## Setup
@@ -123,8 +116,8 @@ python3 score.py --tag v2-c3
 # Evaluation set (25 requests): LLM only vs. validators with 0/1/3 correction rounds; 1-2 h, no simulator
 python3 run_eval.py --tag eval-v1         # report: results/eval_eval-v1.md
 
-# World v2 (campus, inspections): 51 requests, prompt v3; about 1 h
-python3 run_eval.py --world world_v2.json --tag eval-v2
+# World v3 (campus, inspections, buildings): 51 requests, prompt v3.3; about 1 h
+python3 run_eval.py --world world_v3.json --tag eval-v3
 ```
 
 Restart the simulator before every flight: the flight scripts refuse to fly if the drones are not at their
@@ -163,7 +156,7 @@ presentations/      slides
 | [docs/04_validators.md](docs/04_validators.md) | Rules, error messages, correction loop (Task 4) |
 | [task5_compiler/README.md](task5_compiler/README.md) | 4D compiler, 4DPlanning findings, flights (Task 5) |
 | [docs/05_results.md](docs/05_results.md) | Results so far and the evaluation setup (Task 7) |
-| [docs/06_world_v2.md](docs/06_world_v2.md) | World v2: inspections, mixed fleet, no-fly zones, battery (in progress) |
+| [docs/06_world_v3.md](docs/06_world_v3.md) | World v3: campus with inspections, mixed fleet, buildings, no-fly zones, battery |
 | [docs/references.md](docs/references.md) | Literature and software |
 | [docs/simulator_clean_install.md](docs/simulator_clean_install.md) | Reinstalling or updating the simulator copy |
 

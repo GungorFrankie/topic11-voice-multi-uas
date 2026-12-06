@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """
-allocator.py - the "LLM + allocator" setting (RQ3, world v2).
+allocator.py - the "LLM + allocator" setting (RQ3, world v3).
 
 The language model decides WHAT has to be done (which parcels go where, which objects are inspected, in which order);
-this code decides WHICH DRONE does it. eval-v2 showed why: the model's drone choices flew 19 % further than the best
-assignment, and it sometimes kept a drone that could not do the job through all correction rounds, while the simple
-rule "nearest suitable drone" was almost always the best.
+this code decides WHICH DRONE does it. In earlier runs the model's drone choices flew further than the best
+assignment, and it sometimes kept a drone that could not do the job through all correction rounds.
 
 How it works:
   1. The model's mission is split into chains: all tasks of one drone, in order (one chain can hold several jobs).
@@ -75,7 +74,7 @@ def chain_cost(world, uas, chain):
 
 def allocate(mission, world, request=""):
     """Return (mission with drones chosen by code, short note). The input mission is not changed."""
-    if world.get("version") != 2 or not mission or not mission.get("tasks"):
+    if world.get("version") != 3 or not mission or not mission.get("tasks"):
         return mission, "nothing to allocate"
     if not isinstance(mission["tasks"], list) or not all(isinstance(t, dict) for t in mission["tasks"]):
         return mission, "malformed task list; left to the validators"

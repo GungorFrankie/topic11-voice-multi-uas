@@ -1,39 +1,39 @@
 {
   "mission_id": "v1",
-  "reasoning": "p1 (urgent) at depot_a: cf233 can carry, is closest and has enough battery.",
+  "reasoning": "p1 (urgent) at depot_a: cf231 can carry, has the shortest route there and back and enough battery.",
   "tasks": [
     {
       "id": "t1",
-      "uas": "cf233",
+      "uas": "cf231",
       "action": "takeoff"
     },
     {
       "id": "t2",
-      "uas": "cf233",
+      "uas": "cf231",
       "action": "goto",
       "target": "depot_a"
     },
     {
       "id": "t3",
-      "uas": "cf233",
+      "uas": "cf231",
       "action": "pickup",
       "parcel": "p1"
     },
     {
       "id": "t4",
-      "uas": "cf233",
+      "uas": "cf231",
       "action": "goto",
       "target": "lab"
     },
     {
       "id": "t5",
-      "uas": "cf233",
+      "uas": "cf231",
       "action": "dropoff",
       "parcel": "p1"
     },
     {
       "id": "t6",
-      "uas": "cf233",
+      "uas": "cf231",
       "action": "land"
     }
   ]

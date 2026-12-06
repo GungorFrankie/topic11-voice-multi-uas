@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-geometry.py - shared geometry for world v2: where things are, how far a drone flies, how much battery it uses.
+geometry.py - shared geometry for world v3: where things are, how far a drone flies, how much battery it uses.
 
 Used by the validators (rule E1), the prompt (range per drone) and, later, by scoring and the compiler, so that
 all of them compute distances and battery use the same way.
 
-Battery model (world v2, test values): battery used = takeoff/landing + per metre flown + per second hovering.
+Battery model (world v3, test values): battery used = takeoff/landing + per metre flown + per second hovering.
 It is a planning estimate, not a physical model; the simulator itself has no battery drain.
 """
 import math
@@ -69,7 +69,7 @@ def drone_route(world, uas_id, tasks):
             hover += service
         elif a == "hold":
             hover += t.get("duration_s", 0)
-    if world["limits"].get("return_to_start") and tasks:      # world v2: back to the start position, land there
+    if world["limits"].get("return_to_start") and tasks:      # world v3: back to the start position, land there
         dist += math.dist(here, (u["position"]["x"], u["position"]["y"]))
     return dist, hover
 
