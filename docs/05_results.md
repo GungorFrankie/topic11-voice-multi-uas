@@ -128,7 +128,8 @@ significance (p = 0.125 and 0.5). Request 25 of the main set timed out (600 s) a
 **Allocation (RQ3), main set:** the drones chosen by the model in valid missions flew 1.06 times the distance of the
 best assignment and were the best choice in 13 of 28 missions; the rule "nearest suitable drone" gives 1.06 and 18
 of 35; the allocator 1.02 and 28 of 30. Held-out: model 1.05 (4 of 7), nearest rule 1.08 (4 of 11), allocator 1.00
-(8 of 8).
+(8 of 8). Each count is over that setting's own correct missions (model: validators k=3; allocator: allocator k=0),
+the rule over all possible requests, so these counts are not paired.
 
 **Cost:** more false refusals than in World 1 (8 of 35 vs. 0 of 16 at k=3) and more time (mean 92 s LLM only, 137 s
 with up to 3 rounds). All 8 wrong answers of the main run at k=3 are refusals of possible requests:

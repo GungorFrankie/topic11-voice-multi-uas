@@ -29,6 +29,11 @@ mission compiler turns it into time-separated (4D) flight paths. Speech input fo
 4. **Repeatable runs.** Temperature 0 and a fixed seed; every model call is logged with prompt, answer, tokens,
    time and the validator errors of each round (`pipeline/logs/`, not committed).
 
+**"Dynamic" in this project:** the fleet changes between requests (busy drones, battery levels, a no-fly zone that
+opens), and every request is planned from the current state; the World 2 test sets have a *dynamic* category for this.
+There is no re-planning while a mission is flying. Whether this is enough for the topic is an open decision with the
+supervisor.
+
 ## Installation
 
 Needed: Windows 11 with WSL2 (Ubuntu 24.04) or Ubuntu 22.04/24.04, an NVIDIA graphics card with at least 4 GB,
@@ -102,11 +107,15 @@ team. They are preliminary. Full tables, test sets and method: [docs/05_results.
 | Test | Model only | With validators (up to 3 rounds) | Drones chosen by code |
 |---|---|---|---|
 | World 1, 25 requests (5 Dec 2026) | 16/25 correct, 8 unsafe missions passed | 24/25, none passed (p = 0.008) | – |
-| World 2, 51 requests (6 Dec 2026, prompt P3) | 66 %, 12 unsafe passed | 84 %, none passed (p = 0.004) | 90 % (p = 0.031 against validators alone) |
+| World 2, 50 of 51 requests scored, 1 timed out (6 Dec 2026, prompt P3) | 33/50 (66 %), 12 unsafe passed | 42/50 (84 %), none passed (p = 0.004) | 45/50 (90 %) without correction rounds (p = 0.031 against validators without correction, 39/50) |
 
-- **What the validators buy:** no unsafe mission was accepted in any run with validators. Most of the gain comes from
+All settings in a row are read from the same model answers (paired). "Unsafe" means the mission breaks our own rules
+(battery, payload, names, order, no-fly zones), counted by a separate check that uses the same limits as the validators.
+
+- **What the validators buy:** no mission that broke these rules was accepted in any run with validators. Most of the gain comes from
   refusing invalid missions; correction rounds turn fewer answers into valid missions than expected, and they cost time.
-- **Drone choice:** in World 2 the model picked the best drones in 13 of 28 valid missions, simple code in 28 of 30.
+- **Drone choice:** in World 2 the model picked the best drones in 13 of its 28 correct missions, the allocator in 28 of
+  its 30 (each counted over its own correct missions, so not paired).
 - **Flights (Webots):** two drones crossing with 0.4 m required separation kept 0.71 m in flight; the whole chain
   from request to flight kept the planned 1.00 m with no delay. Request to flyable plan took 112–143 s, almost all of
   it the model; the compiler needed under 0.3 s.
@@ -116,7 +125,8 @@ team. They are preliminary. Full tables, test sets and method: [docs/05_results.
   [docs/review_first_run_world_v2.md](docs/review_first_run_world_v2.md); the re-run is in progress.
 
 Limits: small test sets written by the team, a single model and seed, simplified Webots motion instead of the real
-firmware, a dummy battery value from the simulator, and no speech input yet.
+firmware, a dummy battery value from the simulator, and no speech input yet. All flights are in simulation; the results
+say nothing yet about the safety of real flights.
 
 ## Status (6 December 2026)
 
