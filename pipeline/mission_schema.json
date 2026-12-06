@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://example.org/topic11/mission.schema.json",
-  "title": "Mission JSON (Topic 11 DSL), version 0.1",
+  "title": "Mission JSON (Topic 11 DSL), version 1.0",
   "description": "A delivery mission for several UAS. Six actions, named places, explicit order. An impossible request is answered with an empty task list and a reasoning text.",
   "type": "object",
   "additionalProperties": false,

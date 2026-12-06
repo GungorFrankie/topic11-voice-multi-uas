@@ -1,7 +1,7 @@
 # 02 · Mission language (Task 2)
 
 The mission language is a small domain-specific language in JSON, defined by
-[`pipeline/mission_schema.json`](../pipeline/mission_schema.json) (JSON Schema, draft 2020-12, version 0.1).
+[`pipeline/mission_schema.json`](../pipeline/mission_schema.json) (JSON Schema, draft 2020-12, version 1.0).
 It is the contract between the LLM, the validators and the compiler.
 
 ## Structure

@@ -1,5 +1,5 @@
 {
-  "_note": "prompt v3.4 example 2 (request in no test set)",
+  "_note": "prompt P4 example 2 (request in no test set)",
   "mission_id": "example-2",
   "reasoning": "cf233 can carry and has the shortest route to the pharmacy and back; cf238 has a camera and is nearest to the antenna mast. No 'after': both at the same time.",
   "tasks": [

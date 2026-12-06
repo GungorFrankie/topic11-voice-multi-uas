@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://example.org/topic11/mission_v2.schema.json",
-  "title": "Mission JSON (Topic 11 DSL) for world v2, language version 0.2",
-  "description": "Delivery and inspection missions for several UAS. Seven actions (v0.1 plus inspect), named places and inspection objects, explicit order. An impossible request is answered with an empty task list and a reasoning text. \"reasoning\" is always required.",
+  "title": "Mission JSON (Topic 11 DSL) for World 2, language version 1.1",
+  "description": "Delivery and inspection missions for several UAS. Seven actions (version 1.0 plus inspect), named places and inspection objects, explicit order. An impossible request is answered with an empty task list and a reasoning text. \"reasoning\" is always required.",
   "type": "object",
   "additionalProperties": false,
   "required": [

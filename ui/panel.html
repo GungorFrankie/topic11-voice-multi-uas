@@ -104,7 +104,7 @@ main.wide{grid-template-columns:1fr} main.wide .mapcard{display:none}
 </head>
 <body>
 <header>
-  <div><h1>Voice-driven multi-UAS mission planning</h1><div class="sub">Topic 11 · control panel</div></div>
+  <div><h1>Voice-driven multi-UAS mission planning</h1><div class="sub">Topic 11 · control panel · version 1.0</div></div>
   <div class="chips">
     <span class="chip"><span class="dot" id="c-sim"></span><span id="c-sim-t">Simulator</span></span>
     <span class="chip"><span class="dot" id="c-scene"></span><span id="c-scene-t">Scene</span></span>
@@ -127,7 +127,7 @@ main.wide{grid-template-columns:1fr} main.wide .mapcard{display:none}
   <div id="tab-mission">
     <h2>1 · World and request</h2>
     <div class="row">
-      <div class="seg" id="m-world"><button data-w="v1">World 1</button><button data-w="v2">World v2 campus</button></div>
+      <div class="seg" id="m-world"><button data-w="v1">World 1</button><button data-w="v2">World 2 campus</button></div>
       <span class="small muted" id="m-world-note"></span>
     </div>
     <div class="ex" id="m-examples"></div>
@@ -186,11 +186,11 @@ main.wide{grid-template-columns:1fr} main.wide .mapcard{display:none}
   <div id="tab-sim" class="hidden">
     <h2>Scene</h2>
     <div class="row">
-      <div class="seg" id="s-world"><button data-w="v1">World 1 (default)</button><button data-w="v2">World v2 campus</button></div>
+      <div class="seg" id="s-world"><button data-w="v1">World 1 (default)</button><button data-w="v2">World 2 campus</button></div>
       <label class="small"><input type="checkbox" id="s-headless"> no 3D window (faster)</label>
     </div>
     <div class="small muted" style="margin-top:6px">The scene is switched when the simulator starts: campus = copy of
-      <code>crazyflie_campus.wbt</code>, world 1 = the file from git.</div>
+      <code>crazyflie_campus.wbt</code>, World 1 = the file from git.</div>
     <div class="row" style="margin-top:12px">
       <button class="btn primary" id="b-start">Start simulator</button>
       <button class="btn" id="b-stop">Stop simulator</button>
@@ -211,7 +211,7 @@ main.wide{grid-template-columns:1fr} main.wide .mapcard{display:none}
   <div id="tab-eval" class="hidden">
     <h2>1 · Runs to start</h2>
     <div class="row">
-      <div class="seg" id="e-world"><button data-w="v1">World 1</button><button data-w="v2">World v2 campus</button></div>
+      <div class="seg" id="e-world"><button data-w="v1">World 1</button><button data-w="v2">World 2 campus</button></div>
       <label class="opt">Test set <select id="e-tests"></select></label>
       <label class="small" id="e-alloc-l"><input type="checkbox" id="e-alloc"> drones chosen by code (allocator)</label>
       <label class="opt">Tag <input id="e-tag" style="width:150px;font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:7px"></label>
@@ -220,7 +220,7 @@ main.wide{grid-template-columns:1fr} main.wide .mapcard{display:none}
     </div>
     <div class="row" style="margin-top:8px">
       <span class="small muted">Preset:</span>
-      <button class="btn" id="b-preset" style="font-weight:500">World 1 + all four world v2 runs</button>
+      <button class="btn" id="b-preset" style="font-weight:500">World 1 + all four World 2 runs</button>
       <label class="opt" style="flex-direction:row;align-items:center;gap:6px">label <input id="e-label" value="r2" style="width:60px;font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px"></label>
       <span class="small muted">tags become eval-v1-&lt;label&gt;, eval-v2-&lt;label&gt;, …</span>
     </div>
@@ -266,7 +266,7 @@ const $ = s => document.querySelector(s);
 const COLORS = ["#2F57B2","#E8892B","#1E9E8C","#C0392B","#7B4FB8","#A47A12","#D6589F","#4A8C3A"];
 const DRONES = ["cf231","cf232","cf233","cf234","cf235","cf236","cf237","cf238"];
 const color = u => COLORS[DRONES.indexOf(u) % COLORS.length] || "#555";
-const NAMES = {v1:"World 1", v2:"World v2 campus", modified:"modified scene", missing:"scene not found"};
+const NAMES = {v1:"World 1", v2:"World 2 campus", modified:"modified scene", missing:"scene not found"};
 const EXAMPLES = {
   v1: ["Bring the blood sample to the hospital, then the medicine to the lab.",
        "Bring the blood sample to the hospital and the medicine to the lab at the same time.",

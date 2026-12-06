@@ -27,7 +27,7 @@ _VALIDATORS = {"mission_schema.json": VALIDATOR}
 
 
 def schema_file(world=None):
-    """The schema that belongs to a world: world v2 names its own (mission_schema_v2.json), world v1 uses v0.1."""
+    """The schema that belongs to a world: World 2 names its own (mission_schema_v2.json), World 1 uses 1.0."""
     return (world or {}).get("schema", "mission_schema.json")
 
 

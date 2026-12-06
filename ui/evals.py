@@ -89,7 +89,7 @@ class EvalRunner:
             if world not in WORLD_FILES or tests not in sets or sets[tests]["world"] != world:
                 return False, f"Run '{tag}': the test set {tests} does not belong to world {world}."
             if r.get("allocator") and world != "v2":
-                return False, f"Run '{tag}': the allocator exists only for world v2."
+                return False, f"Run '{tag}': the allocator exists only for World 2."
             tags.add(tag)
             cmd = ["python3", "-u", "run_eval.py", "--world", WORLD_FILES[world], "--tests", tests, "--tag", tag]
             if r.get("allocator"):

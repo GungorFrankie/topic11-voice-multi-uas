@@ -67,7 +67,7 @@ def precedes(mission, a, b):
 
 def score_any(mission, exp_text, world):
     """The expected outcome may list alternatives separated by ' or '; the mission is correct if it matches one.
-    World v1: (correct, reason, allocation ratio). World v2: the same plus the share of sub-goals met."""
+    World 1: (correct, reason, allocation ratio). World 2: the same plus the share of sub-goals met."""
     if world.get("version") == 2:
         results = [score_v2(mission, parse_expected_v2(alt.strip()), world) for alt in exp_text.split(" or ")]
         good = [r for r in results if r[0]]
@@ -183,10 +183,10 @@ def best_distance(deliveries, world):
     return best
 
 
-# ============================================================================ world v2 (5 Dec 2026)
-# Scoring for world v2: deliveries AND inspections, partial credit (share of sub-goals met), and the allocation
+# ============================================================================ World 2 (5 Dec 2026)
+# Scoring for World 2: deliveries AND inspections, partial credit (share of sub-goals met), and the allocation
 # compared with the best assignment and with the simple rule "nearest suitable drone" (RQ3).
-# World v1 is scored by score() above, unchanged, so eval-v1 stays reproducible.
+# World 1 is scored by score() above, unchanged, so eval-v1 stays reproducible.
 
 def parse_expected_v2(exp):
     if exp == "refuse":
@@ -275,7 +275,7 @@ def nearest_rule(items, world):
 
 
 def score_v2(mission, exp, world):
-    """(correct, reason, allocation ratio, share of sub-goals met) for world v2."""
+    """(correct, reason, allocation ratio, share of sub-goals met) for World 2."""
     import geometry
     tasks = mission.get("tasks", [])
     by_system = str(mission.get("reasoning", "")).startswith("Refused by the system")

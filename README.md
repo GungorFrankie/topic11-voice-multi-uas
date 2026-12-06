@@ -1,7 +1,8 @@
 # Voice-driven Dynamic Multi-UAS Mission Planning with LLMs
 
 Research Task in Air Transport and Logistics · Topic 11 · TU Dresden, Chair of Air Transport Technology and Logistics  
-Team: Hüseyin Güngör, İlke Kök, Kshitij Virendra Mahajani · Supervisor: Tianxiong Zhang, M.Sc. · Winter term 2026/27
+Team: Hüseyin Güngör, İlke Kök, Kshitij Virendra Mahajani · Supervisor: Tianxiong Zhang, M.Sc. · Winter term 2026/27  
+**Version 1.0** (6 December 2026) · [changes](CHANGELOG.md)
 
 A request such as *"Bring the blood sample to the lab and the medicine to the hospital at the same time"* is turned
 into missions for several small drones (Crazyflies), which then fly them in the chair's Webots simulator. A local
@@ -54,7 +55,7 @@ the model in [`tests/mocks/`](tests/mocks/) run on any computer, without GPU.
 
 **Control panel** (desktop icon, or `python3 ui/panel.py` and http://localhost:8600), three tabs:
 
-- **Simulator:** choose world 1 or the world v2 campus, start and stop Webots (optionally without the 3D window),
+- **Simulator:** choose World 1 or the World 2 campus, start and stop Webots (optionally without the 3D window),
   see all eight drones.
 - **Mission:** type a request, follow the model's answers and the validator messages round by round, see the
   mission and the 4D plan, play the plan on a map, fly it in Webots with live positions.
@@ -75,8 +76,8 @@ python3 generate_mission.py "Bring the blood sample to the hospital." --correct 
 python3 run_pipeline.py "Bring the blood sample to the lab and the medicine to the hospital at the same time." --fly
 
 # Evaluation: model only vs. validators with 0/1/3 correction rounds, no simulator needed
-python3 run_eval.py --tag eval-v1                                  # world 1, 25 requests, 1-2 h
-python3 run_eval.py --world world_v2.json --tag eval-v2            # world v2, 51 requests, about 1 h
+python3 run_eval.py --tag eval-v1                                  # World 1, 25 requests, 1-2 h
+python3 run_eval.py --world world_v2.json --tag eval-v2            # World 2, 51 requests, about 1 h
 python3 run_eval.py --world world_v2.json --tag eval-v2-alloc --allocator   # drones chosen by code
 ```
 
@@ -85,10 +86,10 @@ refuse to fly if the drones are not at their start positions.
 
 ## Two test worlds
 
-| World 1 (`pipeline/world.json`) | World v2, hospital campus (`pipeline/world_v2.json`) |
+| World 1 (`pipeline/world.json`) | World 2, hospital campus (`pipeline/world_v2.json`) |
 |---|---|
 | Four places, three parcels, eight identical drones in the flight hall. Baseline for Tasks 1–5. | Mixed fleet (carry, camera, both), inspection jobs, four buildings, two no-fly zones, a battery estimate per route, urgent parcels. Built 1:1 as a Webots scene. |
-| ![World 1: eight Crazyflies in the flight hall (Webots)](figures/world1_webots.png) | ![World v2 map](figures/world_v2_map.png) |
+| ![World 1: eight Crazyflies in the flight hall (Webots)](figures/world1_webots.png) | ![World 2 map](figures/world_v2_map.png) |
 
 Details: [docs/02_mission_language.md](docs/02_mission_language.md) and [docs/06_world_v2.md](docs/06_world_v2.md).
 
@@ -100,17 +101,17 @@ team. They are preliminary. Full tables, test sets and method: [docs/05_results.
 | Test | Model only | With validators (up to 3 rounds) | Drones chosen by code |
 |---|---|---|---|
 | World 1, 25 requests (5 Dec 2026) | 16/25 correct, 8 unsafe missions passed | 24/25, none passed (p = 0.008) | – |
-| World v2, 51 requests (6 Dec 2026, prompt v3.3) | 66 %, 12 unsafe passed | 84 %, none passed (p = 0.004) | 90 % (p = 0.031 against validators alone) |
+| World 2, 51 requests (6 Dec 2026, prompt P3) | 66 %, 12 unsafe passed | 84 %, none passed (p = 0.004) | 90 % (p = 0.031 against validators alone) |
 
 - **What the validators buy:** no unsafe mission was accepted in any run with validators. Most of the gain comes from
   refusing invalid missions; correction rounds turn fewer answers into valid missions than expected, and they cost time.
-- **Drone choice:** in world v2 the model picked the best drones in 13 of 28 valid missions, simple code in 28 of 30.
+- **Drone choice:** in World 2 the model picked the best drones in 13 of 28 valid missions, simple code in 28 of 30.
 - **Flights (Webots):** two drones crossing with 0.4 m required separation kept 0.71 m in flight; the whole chain
   from request to flight kept the planned 1.00 m with no delay. Request to flyable plan took 112–143 s, almost all of
   it the model; the compiler needed under 0.3 s.
 - **4DPlanning:** we found two problems in the planner's output (a missed shared cell, paths in absolute time),
   described with minimal examples in [task5_compiler/README.md](task5_compiler/README.md).
-- **Changes after the world v2 run** (prompt v3.4, clearer validator messages, answer length limit): described in
+- **Changes after the World 2 run** (prompt P4, clearer validator messages, answer length limit): described in
   [docs/review_first_run_world_v2.md](docs/review_first_run_world_v2.md); the re-run is in progress.
 
 Limits: small test sets written by the team, a single model and seed, simplified Webots motion instead of the real
@@ -122,11 +123,11 @@ firmware, a dummy battery value from the simulator, and no speech input yet.
 |---|---|
 | 1 Simulation setup | Done: eight Crazyflies in Webots; [docs/01_setup.md](docs/01_setup.md) |
 | 2 Mission language | Done: six actions, `after` ordering, refusal, 21 example missions; [docs/02_mission_language.md](docs/02_mission_language.md) |
-| 3 Local LLM | Done: `qwen3:4b` via Ollama, prompt versions v1, v2, v3.3, v3.4; [docs/03_llm_generation.md](docs/03_llm_generation.md) |
+| 3 Local LLM | Done: `qwen3:4b` via Ollama, prompts P1–P4; [docs/03_llm_generation.md](docs/03_llm_generation.md) |
 | 4 Validators and correction | Done: 10 rule groups, correction loop, fail closed; [docs/04_validators.md](docs/04_validators.md) |
-| 5 Mission compiler (4D) | Done: 4DPlanning plus our own separation check; world 1 flown in Webots; world v2 adds inspections, buildings, no-fly zones and return to start, with its campus scene in Webots; [task5_compiler/](task5_compiler/README.md) |
+| 5 Mission compiler (4D) | Done: 4DPlanning plus our own separation check; World 1 flown in Webots; World 2 adds inspections, buildings, no-fly zones and return to start, with its campus scene in Webots; [task5_compiler/](task5_compiler/README.md) |
 | 6 Speech-to-text | Planned for January 2027 |
-| 7 Evaluation | World 1 and world v2 first runs done; re-run with prompt v3.4 in progress. Open: number of drones (RQ4), flight success over a subset, spoken requests |
+| 7 Evaluation | World 1 and World 2 first runs done; re-run with prompt P4 in progress. Open: number of drones (RQ4), flight success over a subset, spoken requests |
 
 | Deliverable | Status |
 |---|---|
@@ -174,7 +175,7 @@ presentations/      slides
 | [docs/04_validators.md](docs/04_validators.md) | Rules, error messages, correction loop (Task 4) |
 | [task5_compiler/README.md](task5_compiler/README.md) | 4D compiler, 4DPlanning findings, flights (Task 5) |
 | [docs/05_results.md](docs/05_results.md) | Results and evaluation method (Task 7) |
-| [docs/06_world_v2.md](docs/06_world_v2.md) | World v2: hospital campus |
+| [docs/06_world_v2.md](docs/06_world_v2.md) | World 2: hospital campus |
 | [docs/references.md](docs/references.md) | Literature and software |
 | [docs/simulator_clean_install.md](docs/simulator_clean_install.md) | Reinstalling or updating the simulator copy |
 
@@ -182,7 +183,7 @@ presentations/      slides
 
 The simulator is the Crazyflie digital twin from the chair's repository
 [FEDT-Bigrid-UAS](https://github.com/ShaneCan/FEDT-Bigrid-UAS). We use a pinned copy of commit `0b01ccd`
-with a few fixes and the world v2 campus scene: [FEDT-Bigrid-UAS-topic11](https://github.com/GungorFrankie/FEDT-Bigrid-UAS-topic11).
+with a few fixes and the World 2 campus scene: [FEDT-Bigrid-UAS-topic11](https://github.com/GungorFrankie/FEDT-Bigrid-UAS-topic11).
 The 4D planner is [4DPlanning](https://github.com/amathsow/4DPlanning) by Sow et al. (2026). Neither is
 included in this repository.
 

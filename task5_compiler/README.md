@@ -48,9 +48,9 @@ is built by `scripts/install_4dplanning.sh` (see [SETUP.md](../SETUP.md), step 6
 time, radius and speed per agent. Output is one cell per time step; a repeated cell means waiting. The method is
 prioritised planning followed by large neighbourhood search to repair conflicts.
 
-## World v2: inspections, buildings and no-fly zones
+## World 2: inspections, buildings and no-fly zones
 
-For `pipeline/world_v2.json` the compiler does three more things. World v1 has none of these fields and is
+For `pipeline/world_v2.json` the compiler does three more things. World 1 has none of these fields and is
 compiled exactly as before (checked: identical trajectories for `cross_test_mission.json` and
 `v2_two_deliveries_then.json`).
 
@@ -75,7 +75,7 @@ Two changes to the repair, needed because straight legs can share a corridor in 
 - if the same two drones still meet after three small delays, the one being repaired waits until the other has
   landed; a delayed first leg is waited for on the ground (later takeoff), not hovering.
 
-Checked without 4DPlanning (straight-line fallback): all 41 possible requests of the world v2 test set, built as
+Checked without 4DPlanning (straight-line fallback): all 41 possible requests of the World 2 test set, built as
 ideal missions, compile with the return to start.
 
 Webots: the campus scene `crazyflie_campus.wbt` of the simulator repository has the same drones, buildings and
@@ -113,7 +113,7 @@ Flight in Webots, `cross_test_mission.json`, `--sep 0.4`: flown as planned. The 
 simulated flight took 767 s of real time (real-time factor about 0.07, software rendering under WSL).
 
 A whole-chain run (request → LLM → validators → compiler → flight) is summarised in the main
-[README](../README.md#preliminary-results).
+[README](../README.md#results-so-far).
 
 ## Limits and open questions
 
@@ -122,4 +122,4 @@ A whole-chain run (request → LLM → validators → compiler → flight) is su
   and checks the joined timeline, but the planner itself does not see the whole route of a drone.
 - The planner's `radius` units are not documented; we pass 1 cube and rely on our own check.
 - Voxel size and time step are our choice for the hall, not taken from the paper; to be discussed with the supervisor.
-- So far only world v1 missions with two drones have been flown with the 4D compiler in Webots.
+- So far only World 1 missions with two drones have been flown with the 4D compiler in Webots.

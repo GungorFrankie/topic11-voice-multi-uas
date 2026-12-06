@@ -1,8 +1,8 @@
 # Evaluation eval-v2-run1-alloc-new
 
-> First run of world v2, 6 Dec 2026, done under the earlier name *world v3* (tag `eval-v3-alloc-new`, test sets then named `commands_eval_v3*.txt`), prompt v3.3, before the fixes of prompt v3.4. The numbers are unchanged; only names were updated.
+> First run of World 2, 6 Dec 2026, with prompt P3, before the changes of prompt P4.
 
-06 Dec 2026 08:52 · model qwen3:4b · prompt v3.3 · temperature 0 · 17 of 17 requests · test set `commands_eval_v2_new.txt`
+06 Dec 2026 08:52 · model qwen3:4b · prompt P3 · temperature 0 · 17 of 17 requests · test set `commands_eval_v2_new.txt`
 
 One run per request with up to 3 correction rounds; all settings are read from the same answers (paired). *Unsafe pass* is checked independently of `validators.py`.
 
@@ -19,7 +19,7 @@ One run per request with up to 3 correction rounds; all settings are read from t
 
 Paired comparison LLM only → validators k=3: 3 request(s) became correct, 0 became wrong; exact McNemar p = 0.250.
 
-## Partial credit and allocation (world v2)
+## Partial credit and allocation (World 2)
 
 Sub-goals met = share of the requested deliveries, inspections and orderings that the mission achieves (mean over requests that were possible). Allocation = flight distance of correct missions / distance of the best assignment (1.00 = best).
 

@@ -9,9 +9,9 @@ seed 42, output forced to the JSON Schema, thinking off. Scored with `pipeline/s
 
 | Run | Prompt | Validators | Correct missions | Unsafe missions accepted | Mean time per request |
 |---|---|---|---|---|---|
-| 1 | v1 | no | 3 / 8 | 3 | 66 s (54 s without the first, model-loading request) |
-| 2 | v2 | no | 4 / 8 | 2 | 37 s |
-| 3 | v2 | yes, up to 3 correction rounds | 6 / 8 | 0 | 93 s |
+| 1 | P1 | no | 3 / 8 | 3 | 66 s (54 s without the first, model-loading request) |
+| 2 | P2 | no | 4 / 8 | 2 | 37 s |
+| 3 | P2 | yes, up to 3 correction rounds | 6 / 8 | 0 | 93 s |
 
 "Unsafe" means a mission that would have been executed although it breaks a rule, for example a drone below the
 battery limit or a place that does not exist.
@@ -72,7 +72,7 @@ Not covered yet, but required by the topic sheet for Task 7:
 
 ## First run of the evaluation set (5 Dec 2026)
 
-`python3 run_eval.py --tag eval-v1`: `qwen3:4b`, prompt v2, temperature 0, seed 42, simulator closed.
+`python3 run_eval.py --tag eval-v1`: `qwen3:4b`, prompt P2, temperature 0, seed 42, simulator closed.
 Full report with per-category and per-request tables: `pipeline/results/eval_eval-v1.md`.
 
 | Setting | Correct | 95 % CI | Unsafe passes | False refusals | Must-refuse refused | Time mean / median |
@@ -108,11 +108,10 @@ Paired comparison LLM only → k = 3: 8 requests became correct, none became wro
 - The intervals are wide (about ±10–20 percentage points).
 - The unsafe-pass check is independent code, but it uses the same limits from `world.json` that the validators enforce.
 
-## World v2, first run (6 Dec 2026, prompt v3.3)
+## World 2, first run (6 Dec 2026, prompt P3)
 
-qwen3:4b, prompt v3.3, temperature 0, seed 42, context 4,096, no answer-length limit; one run per set, done under
-the earlier name "world v3". Setup and test sets: [06_world_v2.md](06_world_v2.md). Reports:
-`pipeline/results/eval_eval-v2-run1*.md`. Preliminary: the fixes below (prompt v3.4) need a new run.
+qwen3:4b, prompt P3, temperature 0, seed 42, context 4,096, no answer-length limit; one run per set. Setup and test sets: [06_world_v2.md](06_world_v2.md). Reports:
+`pipeline/results/eval_eval-v2-run1*.md`. Preliminary: the fixes below (prompt P4) need a new run.
 
 | Run | Requests | LLM only | Validators k=0 | Validators k=3 | Allocator k=0 | Unsafe pass (LLM only) | False refusals (k=3) |
 |---|---|---|---|---|---|---|---|
@@ -131,7 +130,7 @@ best assignment and were the best choice in 13 of 28 missions; the rule "nearest
 of 35; the allocator 1.02 and 28 of 30. Held-out: model 1.05 (4 of 7), nearest rule 1.08 (4 of 11), allocator 1.00
 (8 of 8).
 
-**Cost:** more false refusals than in world 1 (8 of 35 vs. 0 of 16 at k=3) and more time (mean 92 s LLM only, 137 s
+**Cost:** more false refusals than in World 1 (8 of 35 vs. 0 of 16 at k=3) and more time (mean 92 s LLM only, 137 s
 with up to 3 rounds). All 8 wrong answers of the main run at k=3 are refusals of possible requests:
 
 | Pattern (same error in every round) | Requests | Cause |
@@ -148,15 +147,15 @@ with up to 3 rounds). All 8 wrong answers of the main run at k=3 are refusals of
 **Caution:** the runs with and without `--allocator` are separate model calls, and some first answers differ between
 them although temperature is 0 and the seed fixed. Settings are compared within one run (paired).
 
-**Fixed after this run (rules version of 6 Dec 2026, prompt v3.4):**
+**Fixed after this run (rules version of 6 Dec 2026, prompt P4):**
 
 | Finding | Fix |
 |---|---|
 | L1 told the model to refuse when it flew to an inspection object (`goto water_tank`) or used a label (`ER`) | L1 now says "use inspect" or names the place id (`emergency`); both are false refusals caused by the message |
 | E1 hint listed several drones; the model kept its own | E1 names ONE replacement, the suitable drone with the shortest own route |
 | Q1 asked for "a land task" | Q1 gives the exact task to add and where |
-| Answers up to 3,755 tokens, one timeout | answers capped at 1,536 tokens; a cut-off answer gets its own message; context 6,144 for world v2 |
+| Answers up to 3,755 tokens, one timeout | answers capped at 1,536 tokens; a cut-off answer gets its own message; context 6,144 for World 2 |
 | A failed call was left out of the report (50 of 51) | it now counts as a refusal and is reported |
-| Prompt | v3.4 = v3.3 + two naming rules (place names only; never goto an inspection object) |
+| Prompt | P4 = P3 + two naming rules (place names only; never goto an inspection object) |
 
 Details and the reasoning behind each fix: [review_first_run_world_v2.md](review_first_run_world_v2.md).

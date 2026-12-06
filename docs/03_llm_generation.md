@@ -14,11 +14,18 @@ operator request + world model ──► prompt ──► local LLM (Ollama) ─
 | Output format | forced to the JSON Schema (`format` = schema) | always parseable JSON |
 | Thinking | off | shorter answers and faster responses |
 | Temperature / seed | 0 / 42 | repeatable answers |
-| Context window | 4096 tokens | prompt about 1,700 tokens (world v1) or 2,300 (world v2); keeps the model mostly on the GPU; correction rounds send only the latest answer and its errors |
+| Context window | 4096 tokens | prompt about 1,700 tokens (World 1) or 2,300 (World 2); keeps the model mostly on the GPU; correction rounds send only the latest answer and its errors |
 
-## Prompt (version v2)
+## Prompts
 
-Five parts:
+| Prompt | World | First used | Change |
+|---|---|---|---|
+| P1 | 1 | 15 Nov 2026 | first prompt |
+| P2 | 1 | 15 Nov 2026 | revised after the first test (default for World 1) |
+| P3 | 2 | 5 Dec 2026 | campus: inspections, capabilities, range, no-fly zones, priorities |
+| P4 | 2 | 6 Dec 2026 | P3 plus two naming rules after the first World 2 run (default for World 2) |
+
+P2 has five parts:
 
 1. role and task;
 2. rules of the mission language;
@@ -26,18 +33,18 @@ Five parts:
 4. allocation rules (only idle drones with enough battery and payload; prefer the suitable drone closest to the parcel);
 5. one worked example.
 
-Version v1 was the first prompt (15 Nov 2026); v2 is the revised prompt after the first evaluation. Compare them with `--prompt v1` / `--prompt v2`.
+Compare prompts with `--prompt P1` / `--prompt P2` (World 1) or `--prompt P3` / `--prompt P4` (World 2). Logs written before version 1.0 call them v1, v2, v3.3 and v3.4.
 
 ```bash
 cd pipeline
 python3 generate_mission.py "Bring the blood sample to the hospital."
 python3 generate_mission.py "..." --show-prompt          # print the prompt only
 python3 generate_mission.py "..." --fly                  # also fly it if executable
-python3 generate_mission.py --batch commands.txt --prompt v1 --tag v1
+python3 generate_mission.py --batch commands.txt --prompt P1 --tag v1
 python3 generate_mission.py --batch commands.txt --tag v2
 ```
 
-Main options: `--model`, `--prompt v1|v2`, `--tag`, `--ctx`, `--think on|off`, `--no-format`,
+Main options: `--model`, `--prompt P1|P2|P3|P4`, `--tag`, `--ctx`, `--think on|off`, `--no-format`,
 `--correct N` (Task 4), `--feedback all|first`, `--batch FILE`, `--fly`.
 
 ## Test set

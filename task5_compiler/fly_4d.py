@@ -9,7 +9,7 @@ fly_4d.py - fly the verified 4D trajectories of planner4d.py in the Webots simul
         -> log: real positions, smallest real distance between flying drones,
            and the tracking error (real position vs. planned position)
 
-World v2: if the plan has camera positions (inspect), the script also reports how many of them were reached:
+World 2: if the plan has camera positions (inspect), the script also reports how many of them were reached:
 a camera position counts as reached when the drone came within --camera-tol (default 0.15 m) of it during its
 planned hover window.
 

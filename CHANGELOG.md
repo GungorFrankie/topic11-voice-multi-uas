@@ -1,0 +1,23 @@
+# Changes
+
+## Version 1.0 (6 December 2026)
+
+First version, presented at the mid-term presentation on 8 December 2026.
+
+- **Pipeline:** typed request → local LLM (`qwen3:4b` via Ollama) → Mission JSON → validators with up to three
+  correction rounds (fail closed) → 4D compiler (4DPlanning plus our own separation check) → flight in Webots.
+- **Two test worlds:** World 1 (four places, eight identical drones) and World 2 (hospital campus: mixed fleet,
+  inspections, buildings, no-fly zones, battery per route, urgent parcels), each with its own Webots scene.
+- **Mission language:** version 1.0 (World 1, six actions) and 1.1 (World 2, adds `inspect`).
+- **Prompts:** P1 and P2 for World 1, P3 and P4 for World 2; defaults P2 and P4.
+- **Drone choice by code** (`allocator.py`) as the comparison for the model's own choice (RQ3).
+- **Evaluation:** `run_eval.py` with paired comparisons (model only, validators with 0/1/3 rounds, allocator),
+  95 % intervals and McNemar tests; test sets of 25 (World 1) and 51 + 17 requests (World 2).
+- **Control panel** with a desktop icon (Windows and Linux): simulator, missions with a live map, evaluation queue
+  and reports.
+
+Logs written before version 1.0 use the working names v1, v2, v3.3 and v3.4 for the prompts P1–P4; the scripts
+accept both.
+
+Planned for version 2.0 (final presentation, 5 February 2027): speech input (Task 6), spoken-request evaluation,
+experiments with more drones (RQ4).

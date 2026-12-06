@@ -1,5 +1,5 @@
 {
-  "_note": "prompt v3.4 example 1 (request in no test set)",
+  "_note": "prompt P4 example 1 (request in no test set)",
   "mission_id": "example-1",
   "reasoning": "Drones chosen for the shortest total route there and back that each drone can fly with its capability and battery: cf231, cf238.",
   "tasks": [

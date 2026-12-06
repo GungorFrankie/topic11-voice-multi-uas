@@ -1,8 +1,8 @@
-# Review after the world v2 runs: rules and prompts
+# Review after the World 2 runs: rules and prompts
 
-The first world v2 run (6 Dec 2026, prompt v3.3; done under the earlier name "world v3", reports
+The first World 2 run (6 Dec 2026, prompt P3; reports
 `pipeline/results/eval_eval-v2-run1*.md`) and what was changed afterwards. **Status:** the fixes listed in
-[05_results.md](05_results.md#world-v2-first-run-6-dec-2026-prompt-v33) are done (prompt v3.4, rules of 6 Dec 2026);
+[05_results.md](05_results.md#world-2-first-run-6-dec-2026-prompt-p3) are done (prompt P4, rules of 6 Dec 2026);
 all sets are run again with them and reported separately.
 
 ## 1 · Model keeps a drone despite the E1 hint (noted 6 Dec 2026)
@@ -18,10 +18,10 @@ Request 6/51 (simple): "Check the water tank." → system refused after 3 rounds
 
 Questions:
 1. **Rule design:** keep a reserve at landing (current E1), lower the reserve (e.g. 10 %), or use a start
-   threshold as in world 1? Note: a start threshold alone accepts routes a drone cannot finish.
+   threshold as in World 1? Note: a start threshold alone accepts routes a drone cannot finish.
 2. **Message:** does the E1 message make the fix obvious enough? Options: put the suggested drone first ("Replace
    cf237 by cf235"), shorten the numbers, or name only the single best drone.
-3. **Prompt:** did prompt v3.3 show the model clearly that the range in metres already includes the way back?
+3. **Prompt:** did prompt P3 show the model clearly that the range in metres already includes the way back?
    Is the per-drone range in the state easy to compare with the route length?
 4. **Default drone choice:** make the allocator the default in the panel and in `run_pipeline.py`, keeping the
    LLM-only choice as the comparison setting for RQ3?
@@ -58,7 +58,7 @@ one run (paired); differences between runs mix the allocator effect with run-to-
 - [ ] How often does a rule repeat through all rounds (`X > X > X > X`), per rule?
 - [ ] Which rules cause false refusals; are any messages misleading?
 - [ ] Requests that are correct with the allocator but refused without it (expected: request 6).
-- [ ] Errors of meaning that pass every rule (as "insulin" in world 1).
+- [ ] Errors of meaning that pass every rule (as "insulin" in World 1).
 - [ ] Time per request with and without the allocator.
 - [ ] Results on the 17 held-out requests vs. the 51 main requests (sign of over-fitting to the main set).
 

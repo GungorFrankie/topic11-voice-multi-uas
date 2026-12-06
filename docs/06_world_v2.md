@@ -1,13 +1,13 @@
-# 06 · World v2: hospital campus (Webots scene)
+# 06 · World 2: hospital campus (Webots scene)
 
-World v2 is the campus scenario: a mixed fleet, inspection jobs, buildings, no-fly zones, a battery estimate per route
+World 2 is the campus scenario: a mixed fleet, inspection jobs, buildings, no-fly zones, a battery estimate per route
 and urgent parcels. It is built 1:1 in the Webots scene `crazyflie_campus.wbt` of the simulator repository
-(FEDT-Bigrid-UAS-topic11, `cps.asset.crazyflie/simulation/ds-crazyflies-ext/`). World v1 (`pipeline/world.json`,
-schema v0.1, prompt v2) stays the baseline.
+(FEDT-Bigrid-UAS-topic11, `cps.asset.crazyflie/simulation/ds-crazyflies-ext/`). World 1 (`pipeline/world.json`,
+schema 1.0, prompt P2) stays the baseline.
 
 | Map (`pipeline/world_v2.json`) | Webots scene |
 |---|---|
-| ![World v2 map: places, drones with battery, buildings, inspection objects, no-fly zones](../figures/world_v2_map.png) | ![The same campus in Webots](../figures/world_v2_webots.png) |
+| ![World 2 map: places, drones with battery, buildings, inspection objects, no-fly zones](../figures/world_v2_map.png) | ![The same campus in Webots](../figures/world_v2_webots.png) |
 
 ## The world (`pipeline/world_v2.json`)
 
@@ -40,15 +40,15 @@ Checked: no start position, place or camera position lies in an obstacle; every 
 reachable from every start position at cruise height (88 of 88 pairs); 16 straight lines cross an obstacle, so those
 routes need 4DPlanning. Drones stand at least 0.6 m apart.
 
-## Mission language v0.2 (`pipeline/mission_schema_v2.json`)
+## Mission language 1.1 (`pipeline/mission_schema_v2.json`)
 
-v0.1 plus one action: `{"action": "inspect", "target": "<inspection object>"}`. The drone flies the object's standard
+Version 1.0 plus one action: `{"action": "inspect", "target": "<inspection object>"}`. The drone flies the object's standard
 camera flight; the LLM only chooses the object and the drone. The topic sheet names six actions, so the seventh is
 to be confirmed with the supervisor. Fallback without it: `goto` to named camera positions plus `hold`.
 
-## Validator rules for world v2
+## Validator rules for World 2
 
-World v2 uses all world v1 rules plus:
+World 2 uses all World 1 rules plus:
 
 | Rule | Checks |
 |---|---|
@@ -59,16 +59,16 @@ World v2 uses all world v1 rules plus:
 | T1 priority | an urgent parcel never waits for the delivery of a normal one |
 
 The hints in A1, A2 and E1 messages name only drones that can really fly the tasks (capability and battery for their
-own route). World v1 is checked exactly as before.
+own route). World 1 is checked exactly as before.
 
-## Prompt v3.4
+## Prompt P4
 
-Prompt versions are numbered on their own: world v1 uses prompt v2, world v2 uses prompt v3.4 (v3.3 plus two naming
-rules: use only place names, never fly to an inspection object with goto). Chosen automatically for world v2 (about
+Prompt versions are numbered on their own: World 1 uses prompt P2, World 2 uses prompt P4 (P3 plus two naming
+rules: use only place names, never fly to an inspection object with goto). Chosen automatically for World 2 (about
 7,800 characters); answers are limited to 1,536 tokens and the context window is 6,144 tokens. The state lists, per drone, what it can do and its
 **range** in metres (battery above the reserve); inspection flights and pickup/drop-off are given in metres of range,
 and the way back to the start counts against the range. Three examples (an ordered delivery + inspection, a parallel
-delivery + inspection, a refusal for a place that does not exist) use the best drones for world v2; no example request
+delivery + inspection, a refusal for a place that does not exist) use the best drones for World 2; no example request
 or delivery job appears in a test set (`run_eval.py` stops if one does). Every drone still ends with its own `land`;
 the compiler adds the flight back to the start.
 
@@ -78,7 +78,7 @@ the compiler adds the flight back to the start.
 assignments of the mission's complete drone chains to suitable drones (capability, payload, idle, battery over the
 whole chain including the way back) are tried and the shortest is taken; drones named in the request are kept;
 order and `after` stay as written. Incomplete chains or no feasible assignment: the mission goes to the validators
-unchanged (fail closed). In world v2 the rule "nearest suitable drone" is not the best assignment for 19 of the 41
+unchanged (fail closed). In World 2 the rule "nearest suitable drone" is not the best assignment for 19 of the 41
 possible requests of the main test set (up to 1.3 × the best distance), so allocation is a real decision.
 
 Reports show it twice: `allocator k=0` (the same first answer with the drones re-chosen, then the validators without
@@ -100,7 +100,7 @@ written the way a dispatcher would say them:
 | informal | 6 | colloquial wording: "the ER is out of antibiotics" (RQ1) |
 
 A test line can carry a third field with the state of the fleet; `run_eval.py` applies it before calling the model
-and before scoring. Checked for world v2: every possible request has a feasible assignment; the three refusals that
+and before scoring. Checked for World 2: every possible request has a feasible assignment; the three refusals that
 depend on the state are still impossible.
 
 Reported in addition to the eval-v1 tables: **sub-goals met** (share of requested deliveries, inspections and
@@ -112,15 +112,15 @@ assignment, also for the nearest-drone rule).
 `task5_compiler/planner4d.py` handles `inspect` (one leg per camera position with a hover), inspection objects and
 buildings as obstacles, both no-fly zones, the flight back to the start, and re-checks the battery on the final plan;
 `fly_4d.py` reports how many camera positions were reached. The altitude-layer executor (`fly_mission.py`) stays
-world v1 only.
+World 1 only.
 
-**Webots:** to fly world v2, stop the simulator, copy the campus scene over the default world and start again (from
+**Webots:** to fly World 2, stop the simulator, copy the campus scene over the default world and start again (from
 `~/FEDT-Bigrid-UAS/cps.asset.crazyflie`):
 
 ```bash
 cp simulation/ds-crazyflies-ext/crazyflie_campus.wbt simulation/ds-crazyflies-ext/crazyflie.wbt
 bash controller/cf.PyControl/bin/start_dssim_docker.sh webots
-# back to the default world (world v1):
+# back to the default world (World 1):
 git checkout simulation/ds-crazyflies-ext/crazyflie.wbt
 ```
 
@@ -150,6 +150,6 @@ python3 run_pipeline.py "Bring the blood sample to the lab." --world world_v2.js
 
 ## Status (6 Dec 2026)
 
-Built and checked: world, rules, prompt, allocator, test sets, compiler. First run with the model (prompt v3.3,
-all four sets): [05_results.md](05_results.md#world-v2-first-run-6-dec-2026-prompt-v33). Not yet flown in the Webots
+Built and checked: world, rules, prompt, allocator, test sets, compiler. First run with the model (prompt P3,
+all four sets): [05_results.md](05_results.md#world-2-first-run-6-dec-2026-prompt-p3). Not yet flown in the Webots
 campus scene as part of an evaluation.

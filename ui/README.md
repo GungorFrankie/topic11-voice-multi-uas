@@ -47,7 +47,7 @@ panel keeps running and can be stopped later from the panel or from its terminal
 
 ## Simulator tab
 
-- **Scene:** world 1 (the default `crazyflie.wbt` from git) or the world v2 campus (`crazyflie_campus.wbt` copied over
+- **Scene:** World 1 (the default `crazyflie.wbt` from git) or the World 2 campus (`crazyflie_campus.wbt` copied over
   it). The scene is switched when the simulator starts, never while it runs.
 - **Start / Stop:** runs the usual `start_dssim_docker.sh webots` (optionally `--headless`: no 3D window, faster) and
   stops it like Ctrl+C. Before starting, leftovers of an earlier run in `.runtime` are removed; if some belong to root,
@@ -60,7 +60,7 @@ panel keeps running and can be stopped later from the panel or from its terminal
 ## Mission tab
 
 1. Choose the world and type a request (or click an example).
-2. Options: correction rounds (0, 1, 3), drone choice by the LLM or by code (allocator, world v2 only), required
+2. Options: correction rounds (0, 1, 3), drone choice by the LLM or by code (allocator, World 2 only), required
    separation, paths by 4DPlanning or straight lines.
 3. **Plan mission:** the language model answers; every answer is checked by the validators, and the messages are
    shown round by round, as the model gets them. Then the mission per drone and the 4D plan: closest distance,
@@ -75,10 +75,10 @@ Everything is logged as on the command line: `pipeline/logs/llm_runs.csv`, `pipe
 
 ## Evaluation tab
 
-![Evaluation tab: two reports of the first world v2 run compared side by side](../figures/panel_evaluation.png)
+![Evaluation tab: two reports of the first World 2 run compared side by side](../figures/panel_evaluation.png)
 
-- **Runs to start:** world, test set, allocator (world v2), tag and, if needed, a smaller context window. Runs are
-  collected in a queue; the preset fills it with world 1 and all four world v2 runs under one label
+- **Runs to start:** world, test set, allocator (World 2), tag and, if needed, a smaller context window. Runs are
+  collected in a queue; the preset fills it with World 1 and all four World 2 runs under one label
   (`eval-v1-<label>`, `eval-v2-<label>`, `eval-v2-new-<label>`, `eval-v2-alloc-<label>`, `eval-v2-alloc-new-<label>`).
 - **Start queue** runs them one after another as one background process; it keeps running when the window or
   the panel is closed. Output: `ui/logs/eval_queue_<time>.log`.
@@ -87,7 +87,7 @@ Everything is logged as on the command line: `pipeline/logs/llm_runs.csv`, `pipe
 - **Stop running queue** stops it; starting the same runs again later continues where they stopped (`run_eval.py`
   skips requests already in `pipeline/logs/eval_<tag>.csv` and refuses a log written by another test set or prompt).
 - **Reports:** every `pipeline/results/eval_*.md`; click one to read it, tick two to compare their tables side by side
-  (e.g. the first world v2 run against the re-run, or with and without the allocator).
+  (e.g. the first World 2 run against the re-run, or with and without the allocator).
 
 Planned for January (Task 6): a microphone button in the Mission tab (recorded in the browser, transcribed with
 Whisper on the processor) and a Speech tab that records spoken test requests for the spoken-vs-typed evaluation.

@@ -4,7 +4,7 @@ panel.py - local control panel for the Topic 11 pipeline (opens in the browser).
 
     python3 ui/panel.py                 # then open http://127.0.0.1:8600 (opened automatically)
 
-Simulator: choose the scene (world 1 or the campus of world v2), start and stop Webots, see all eight drones.
+Simulator: choose the scene (World 1 or the campus of World 2), start and stop Webots, see all eight drones.
 Mission:   type a request -> local LLM + validators with correction rounds -> 4D compiler -> fly in Webots,
            with a live top-down map. A plan can be previewed on the map without the simulator.
 
@@ -48,7 +48,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from evals import EvalRunner                         # noqa: E402  (Evaluation tab)
 
 WORLDS = {"v1": PIPE / "world.json", "v2": PIPE / "world_v2.json"}
-WORLD_NAMES = {"v1": "World 1 (default scene)", "v2": "World v2 (campus scene)"}
+WORLD_NAMES = {"v1": "World 1 (default scene)", "v2": "World 2 (campus scene)"}
 SCENE = Path("simulation/ds-crazyflies-ext")
 DRONES = [f"cf{i}" for i in range(231, 239)]
 HOST, FIRST_PORT = "http://127.0.0.1", 5000

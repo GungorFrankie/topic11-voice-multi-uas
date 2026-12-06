@@ -55,7 +55,7 @@ def main():
     import planner4d                                 # noqa: E402  (Task 5)
     world = json.loads(Path(args.world).read_text())
     from check_missions import load_schema
-    schema = load_schema(world)                     # world v2: mission language v0.2 with inspect
+    schema = load_schema(world)                     # World 2: mission language 1.1 with inspect
     try:
         requests.get(f"{gm.OLLAMA}/api/version", timeout=3)
     except requests.RequestException:

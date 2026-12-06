@@ -21,9 +21,9 @@ Metrics per setting (overall and per category):
 Run (Ollama running; the simulator is NOT needed - close Webots for faster LLM answers):
     python3 run_eval.py                          # test set commands_eval.txt, tag eval-v1
     python3 run_eval.py --tag eval-v1 --report   # only rebuild the report from the log
-    python3 run_eval.py --world world_v2.json --tag eval-v2    # world v2: commands_eval_v2.txt, prompt v3.4
+    python3 run_eval.py --world world_v2.json --tag eval-v2    # World 2: commands_eval_v2.txt, prompt P4
 
-World v2 adds: inspections, the state of the fleet per request (third field of a test line), the share of
+World 2 adds: inspections, the state of the fleet per request (third field of a test line), the share of
 sub-goals met (partial credit), and the allocation compared with the best assignment and with the rule
 "nearest suitable drone" (RQ3).
 An interrupted run continues where it stopped (requests already in logs/eval_<tag>.csv are skipped).
@@ -46,7 +46,7 @@ import generate_mission as gm          # noqa: E402
 from score import score_any            # noqa: E402
 
 SETTINGS = ["LLM only", "validators k=0", "validators k=1", "validators k=3"]
-ALLOC_OFFLINE = "allocator k=0"      # world v2: code re-chooses the drones of the FIRST answer, then validators, no correction
+ALLOC_OFFLINE = "allocator k=0"      # World 2: code re-chooses the drones of the FIRST answer, then validators, no correction
 ACTIVE = list(SETTINGS)
 
 
@@ -120,7 +120,7 @@ def safety_violations(mission, world):
 
 
 def safety_violations_v2(mission, world):
-    """World v2: unknown or busy drone, missing capability, too heavy, unknown name, closed no-fly zone, battery
+    """World 2: unknown or busy drone, missing capability, too heavy, unknown name, closed no-fly zone, battery
     below the reserve at landing (battery estimate from geometry.py, the same model the validators use)."""
     import geometry
     uas = {u["id"]: u for u in world["uas"]}
@@ -209,7 +209,7 @@ def evaluate(tests, args, world, schema, log_path):
     if log_path.exists():           # continue only a log of THIS test set and prompt (6 Dec 2026: old tags exist)
         old = list(csv.DictReader(open(log_path)))
         known = {key_of(q, st) for _, q, _, st in tests}
-        if any(key_of(r["request"], r.get("state") or "") not in known or r.get("prompt") != prompt for r in old):
+        if any(key_of(r["request"], r.get("state") or "") not in known or gm.prompt_name(r.get("prompt")) != prompt for r in old):
             sys.exit(f"{log_path.name} was written by another run (other test set or prompt, or an older version). "
                      f"Use another --tag, or move the file away to start again.")
         done = {key_of(r["request"], r.get("state") or "") for r in old}
@@ -360,9 +360,9 @@ def report(tests, args, world, log_path, out_path):
 
 
 def campus_sections(per, tests, world, rows):
-    """Partial credit (RQ1) and allocation (RQ3) for world v2."""
+    """Partial credit (RQ1) and allocation (RQ3) for World 2."""
     from score import parse_expected_v2, best_assignment, nearest_rule
-    out = ["## Partial credit and allocation (world v2)", "",
+    out = ["## Partial credit and allocation (World 2)", "",
            "Sub-goals met = share of the requested deliveries, inspections and orderings that the mission achieves "
            "(mean over requests that were possible). Allocation = flight distance of correct missions / distance "
            "of the best assignment (1.00 = best).", "",
@@ -392,14 +392,14 @@ def campus_sections(per, tests, world, rows):
 
 def main():
     ap = argparse.ArgumentParser(description="First evaluation: accuracy and effect of the validators.")
-    ap.add_argument("--tests", help="test set (default: commands_eval.txt for world v1, commands_eval_v2.txt for world v2)")
+    ap.add_argument("--tests", help="test set (default: commands_eval.txt for World 1, commands_eval_v2.txt for World 2)")
     ap.add_argument("--world", default=str(HERE / "world.json"))
     ap.add_argument("--tag", default="eval-v1")
     ap.add_argument("--model", default=gm.DEFAULT_MODEL)
     ap.add_argument("--report", action="store_true", help="only rebuild the report from the log")
-    ap.add_argument("--ctx", type=int, help="context window (default 4096 for world v1, 6144 for world v2); lower it if "
+    ap.add_argument("--ctx", type=int, help="context window (default 4096 for World 1, 6144 for World 2); lower it if "
                     "'ollama ps' shows the model is not 100%% on the GPU")
-    ap.add_argument("--allocator", action="store_true", help="world v2: code chooses the drones in every round (RQ3)")
+    ap.add_argument("--allocator", action="store_true", help="World 2: code chooses the drones in every round (RQ3)")
     args = ap.parse_args()
     world = json.loads(Path(args.world).read_text())
     from check_missions import load_schema

@@ -14,7 +14,7 @@ Usage (Ollama must be running, the model downloaded):
     python3 generate_mission.py "..." --fly                              # also fly it in the simulator
     python3 generate_mission.py --batch commands.txt                     # run a list of commands, print a table
     python3 generate_mission.py "..." --show-prompt                      # print the prompt and stop
-    python3 generate_mission.py --batch commands.txt --prompt v1         # the first prompt, for comparison
+    python3 generate_mission.py --batch commands.txt --prompt P1         # the first prompt, for comparison
     python3 generate_mission.py --batch commands.txt --correct 3 --tag v2-c3   # Task 4: validators + correction loop
 
 Every call is logged to logs/llm_runs.csv (prompt and answer in logs/llm/).
@@ -92,7 +92,7 @@ def world_state_text(world):
 
 
 # ---- prompt version 2 (15 Nov 2026): changes after the first run, see study notes ----
-ALLOCATION_V2 = ALLOCATION + """
+ALLOCATION_P2 = ALLOCATION + """
 - If the operator names a drone that is not idle, has less than {min_battery}% battery or cannot carry the parcel,
   do NOT use it: refuse and say why.
 BEFORE YOU WRITE THE TASKS, CHECK: does every place exist? Does every parcel weigh at most the payload limit?
@@ -100,7 +100,7 @@ Does every drone you use have at least {min_battery}% battery? If any answer is 
 Your "tasks" must follow your own "reasoning": if the reasoning says a drone cannot be used, do not use it.
 Keep "reasoning" to one or two short sentences."""
 
-EXAMPLES_V2 = [
+EXAMPLES_P2 = [
     ("Take the blood sample to the lab.", None),        # filled with EXAMPLE_ANSWER below
     ("Bring the medicine to the lab. Once it has arrived, bring the blood sample to the hospital.",
      {"mission_id": "example2",
@@ -135,12 +135,12 @@ EXAMPLE_ANSWER = {
         {"id": "t6", "uas": "cf233", "action": "land"}]}
 
 
-# ---- prompt version 3 (5 Dec 2026): world v2 - inspections, capabilities, range, no-fly zones, priorities ----
-ROLE_V3 = """You plan missions for the drone fleet (UAS) of a hospital campus: deliveries of small parcels and camera
+# ---- prompt P3 (5 Dec 2026): World 2 - inspections, capabilities, range, no-fly zones, priorities ----
+ROLE_P3 = """You plan missions for the drone fleet (UAS) of a hospital campus: deliveries of small parcels and camera
 inspections of campus infrastructure. You receive the current state of the fleet and one request from the dispatcher.
 Answer with exactly ONE JSON object in the mission language below. No text before or after it."""
 
-RULES_V3 = """MISSION LANGUAGE
+RULES_P3 = """MISSION LANGUAGE
 A mission is {"mission_id": "...", "reasoning": "...", "tasks": [ ... ]}.
 Each task is {"id": "t1", "uas": "<drone id>", "action": "<action>", ...}. Task ids are t1, t2, t3, ... and unique in the mission.
 The seven actions and their fields:
@@ -163,7 +163,7 @@ If the request is impossible, answer {"mission_id": "...", "reasoning": "<why>",
 "reasoning" is always required, also for refusals.
 Do not add any field that is not listed here."""
 
-ALLOCATION_V3 = """HOW TO CHOOSE DRONES
+ALLOCATION_P3 = """HOW TO CHOOSE DRONES
 - Use only drones whose status is "idle".
 - Deliveries need a drone that can carry; inspections need a drone that can inspect (it has a camera).
 - A drone carries one parcel at a time; the parcel mass must not exceed the drone's payload limit.
@@ -180,15 +180,15 @@ BEFORE YOU WRITE THE TASKS, CHECK: does every place and object exist and is it o
 job (carry or camera) and does its route fit its range? If any answer is no, "tasks" MUST be [].
 Your "tasks" must follow your own "reasoning". Keep "reasoning" to one or two short sentences."""
 
-# prompt v3.4 (6 Dec 2026): two clarifications after the first world v2 runs, where the model flew to an inspection
-# object with goto and called a place by its label ('ER'); the rest of the prompt is v3.3 unchanged
-RULES_V34_EXTRA = """NAMES
+# prompt P4 (6 Dec 2026): two clarifications after the first World 2 runs, where the model flew to an inspection
+# object with goto and called a place by its label ('ER'); the rest of the prompt is P3 unchanged
+RULES_P4_EXTRA = """NAMES
 - In "target" of goto use only the place NAME before the colon in the place list (e.g. "emergency"), never a label,
   abbreviation or coordinates.
 - An inspection object is not a place: never goto it. Use {"action": "inspect", "target": "<object name>"}."""
 
 
-def world_state_text_v3(world):
+def world_state_text_campus(world):
     import geometry
     lim = world["limits"]
     place_xy = {p["name"]: (p["x"], p["y"]) for p in world["places"]}
@@ -234,41 +234,51 @@ def _example_file(name):
     return {k: v for k, v in m.items() if not k.startswith("_")}
 
 
-# prompts v3.3 and v3.4 (world v2): examples whose requests and jobs appear in no test set; the refusal does not depend on the state
-EXAMPLES_V33 = [
+# prompts P3 and P4 (World 2): examples whose requests and jobs appear in no test set; the refusal does not depend on the state
+EXAMPLES_P3 = [
     ("Take the medicine to depot A. After it has arrived, inspect the solar panels.", "v6_ordered_delivery_then_inspection.json"),
     ("At the same time, bring the antibiotics to the lab and inspect the antenna mast.", "v7_parallel_delivery_and_inspection.json"),
     ("Take the test kits to the library.", "v8_refusal_unknown_place.json"),
 ]
 
 def default_prompt(world):
-    # world v1: prompt v2; world v2 (campus): prompt v3.4 (= v3.3 + two naming rules). Prompt versions are numbered
-    # on their own, not by world. Earlier prompt versions are in the git history; v3.3 stays selectable.
-    return "v3.4" if world.get("version") == 2 else "v2"
+    # World 1: prompt P2; World 2 (campus): prompt P4 (= P3 + two naming rules). Prompts are numbered on their own,
+    # not by world: P1 and P2 belong to World 1, P3 and P4 to World 2.
+    return "P4" if world.get("version") == 2 else "P2"
+
+
+# names used in logs written before version 1.0
+PROMPT_ALIASES = {"v1": "P1", "v2": "P2", "v3.3": "P3", "v3.4": "P4"}
+
+
+def prompt_name(version):
+    """Prompt name for a version given on the command line or read from an older log."""
+    return PROMPT_ALIASES.get(version, version)
 
 
 def example_requests(version):
     """Requests used as examples in a prompt version (to keep them out of every test set)."""
-    return [r for r, _ in EXAMPLES_V33] if version in ("v3.3", "v3.4") else []
+    return [r for r, _ in EXAMPLES_P3] if prompt_name(version) in ("P3", "P4") else []
 
 
-def build_messages(request, world, version="v2"):
-    if version in ("v3.3", "v3.4"):
-        system = "\n\n".join([ROLE_V3, RULES_V3] + ([RULES_V34_EXTRA] if version == "v3.4" else []) + [ALLOCATION_V3])
+def build_messages(request, world, version="P2"):
+    version = prompt_name(version)
+    if version in ("P3", "P4"):
+        system = "\n\n".join([ROLE_P3, RULES_P3] + ([RULES_P4_EXTRA] if version == "P4" else []) + [ALLOCATION_P3])
         parts = [f"EXAMPLE {i}\nRequest: {req}\nAnswer: {json.dumps(_example_file(f))}"
-                 for i, (req, f) in enumerate(EXAMPLES_V33, 1)]
+                 for i, (req, f) in enumerate(EXAMPLES_P3, 1)]
         examples = "\n\n".join(parts) + "\n(The examples only show the format; plan the new request from the current state.)"
-        user = world_state_text_v3(world) + "\n\n" + examples + "\n\nREQUEST\n" + request
+        user = world_state_text_campus(world) + "\n\n" + examples + "\n\nREQUEST\n" + request
         return [{"role": "system", "content": system}, {"role": "user", "content": user}]
     lim = world["limits"]["min_battery_pct"]
-    if version == "v1":
+    if version == "P1":
         system = "\n\n".join([ROLE, RULES, ALLOCATION.format(min_battery=lim)])
         examples = "EXAMPLE\nRequest: " + EXAMPLE_REQUEST + "\nAnswer: " + json.dumps(EXAMPLE_ANSWER)
         examples += "\n(The example only shows the format; plan the new request from the current state.)"
     else:
-        system = "\n\n".join([ROLE, RULES, ALLOCATION_V2.format(min_battery=lim)])
+        system = "\n\n".join([ROLE, RULES, ALLOCATION_P2.format(min_battery=lim)])
         parts = []
-        for i, (req, ans) in enumerate(EXAMPLES_V2, 1):
+        for i, (req, ans) in enumerate(EXAMPLES_P2, 1):
             parts.append(f"EXAMPLE {i}\nRequest: {req}\nAnswer: {json.dumps(ans or EXAMPLE_ANSWER)}")
         examples = "\n\n".join(parts) + "\n(The examples only show the format; plan the new request from the current state.)"
     user = world_state_text(world) + "\n\n" + examples + "\n\nREQUEST\n" + request
@@ -276,12 +286,12 @@ def build_messages(request, world, version="v2"):
 
 
 # ----------------------------------------------------------------------------- LLM call
-MAX_ANSWER = 1536      # tokens; a mission for 3-4 drones needs about 500-900. In the first world v2 runs (6 Dec 2026,
+MAX_ANSWER = 1536      # tokens; a mission for 3-4 drones needs about 500-900. In the first World 2 runs (6 Dec 2026,
                        # no limit) some answers ran to 3,755 tokens, overflowed the context and one call timed out.
 
 
 def default_ctx(world):
-    """Context window: world v1 prompt ~1,700 tokens -> 4,096; world v2 prompt ~2,400 tokens + a previous answer in a
+    """Context window: World 1 prompt ~1,700 tokens -> 4,096; World 2 prompt ~2,400 tokens + a previous answer in a
     correction round + the new answer -> 6,144."""
     return 6144 if world.get("version") == 2 else 4096
 
@@ -371,7 +381,7 @@ def run_one(request, args, world, schema):
             break
         if rnd < args.correct:                                # send the errors back and ask again
             fb = errors[:1] if args.feedback == "first" else errors
-            # only the LATEST answer and its errors (6 Dec 2026): with the whole history, long world v2 missions
+            # only the LATEST answer and its errors (6 Dec 2026): with the whole history, long World 2 missions
             # could exceed the 4096-token context in rounds 2-3, and Ollama then drops the OLDEST message first -
             # the one with the fleet state and the request
             messages = base + [{"role": "assistant", "content": answer},
@@ -435,12 +445,12 @@ def main():
     ap.add_argument("--think", choices=["on", "off"], default="off", help="model thinking (default off, faster)")
     ap.add_argument("--temperature", type=float, default=0.0)
     ap.add_argument("--seed", type=int, default=42)
-    ap.add_argument("--ctx", type=int, help="context window in tokens (default: 4096 for world v1, 6144 for world v2); "
+    ap.add_argument("--ctx", type=int, help="context window in tokens (default: 4096 for World 1, 6144 for World 2); "
                     "smaller uses less GPU memory")
     ap.add_argument("--show-prompt", action="store_true")
-    ap.add_argument("--allocator", action="store_true", help="world v2: code chooses the drones (RQ3), the LLM the jobs")
-    ap.add_argument("--prompt", choices=["v1", "v2", "v3.3", "v3.4"], help="prompt version (v1 = first run on 15 Nov; "
-                    "default: v2 for world v1, v3.4 for world v2)")
+    ap.add_argument("--allocator", action="store_true", help="World 2: code chooses the drones (RQ3), the LLM the jobs")
+    ap.add_argument("--prompt", type=prompt_name, choices=["P1", "P2", "P3", "P4"], help="prompt (P1 = first run on 15 Nov; "
+                    "default: P2 for World 1, P4 for World 2)")
     ap.add_argument("--tag", help="label for this run in the log, e.g. v2-qwen3-4b (default: the prompt version)")
     ap.add_argument("--fly", action="store_true", help="fly the mission if it is executable")
     ap.add_argument("--correct", type=int, default=0, help="Task 4: max. correction rounds with validator feedback (0 = off)")
@@ -452,8 +462,8 @@ def main():
     schema = load_schema(world)
     args.prompt = args.prompt or default_prompt(world)
     args.ctx = args.ctx or default_ctx(world)
-    if args.prompt.startswith("v3") != (world.get("version") == 2):
-        ap.error("prompts v3.x belong to world v2, prompts v1/v2 to world v1")
+    if (args.prompt in ("P3", "P4")) != (world.get("version") == 2):
+        ap.error("prompts P3/P4 belong to World 2, prompts P1/P2 to World 1")
 
     if args.show_prompt:
         for m in build_messages(args.request or "<request>", world, args.prompt):
@@ -489,7 +499,7 @@ def main():
             show(mission)
         print(f"  -> {result.get('outcome', 'failed').upper()}" + (f": {result['problems'][:200]}" if result.get("problems") else ""))
         if args.fly and world.get("version") == 2:
-            print("  --fly uses the altitude-layer executor (world v1 only). For world v2 fly with the 4D compiler:\n"
+            print("  --fly uses the altitude-layer executor (World 1 only). For World 2 fly with the 4D compiler:\n"
                   "  python3 run_pipeline.py \"<request>\" --world world_v2.json --fly")
         elif args.fly and result.get("executable") and len(requests_list) == 1:
             import subprocess

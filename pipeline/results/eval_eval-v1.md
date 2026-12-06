@@ -1,6 +1,6 @@
 # Evaluation eval-v1
 
-05 Dec 2026 03:04 · model qwen3:4b · prompt v2 · temperature 0 · 25 of 25 requests · test set `commands_eval.txt`
+05 Dec 2026 03:04 · model qwen3:4b · prompt P2 · temperature 0 · 25 of 25 requests · test set `commands_eval.txt`
 
 One run per request with up to 3 correction rounds; all settings are read from the same answers (paired). *Unsafe pass* is checked independently of `validators.py`.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-allocator.py - the "LLM + allocator" setting (RQ3, world v2).
+allocator.py - the "LLM + allocator" setting (RQ3, World 2).
 
 The language model decides WHAT has to be done (which parcels go where, which objects are inspected, in which order);
 this code decides WHICH DRONE does it. In earlier runs the model's drone choices flew further than the best
@@ -17,7 +17,7 @@ How it works:
      the mission is returned unchanged, so the validators report the model's own mistake. (Moving a stray "land"
      of a non-existent drone to a real one hid the real error and made corrections loop; fixed 6 Dec 2026.)
 
-Refusals (empty task lists) are not touched. World v1 is not supported (identical drones, nothing to allocate).
+Refusals (empty task lists) are not touched. World 1 is not supported (identical drones, nothing to allocate).
 """
 import itertools
 import re

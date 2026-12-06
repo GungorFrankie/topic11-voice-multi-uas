@@ -14,13 +14,13 @@ while its path file still puts two drones in the same cube at the same time
 (two crossing drones, both start time 0). The planner is therefore used to generate paths,
 and the decision "safe or not" is made here.
 
-World v2 (5 Dec 2026): 'inspect' becomes one leg per camera position with a hover at each; inspection objects
+World 2 (5 Dec 2026): 'inspect' becomes one leg per camera position with a hover at each; inspection objects
 become obstacles; no-fly zones closed "always" become obstacles, zones closed for a time window become 4DPlanning
 no-fly zones with that window. The own check also tests every cell against obstacles and closed zones.
-World v1 has none of these, so it is compiled exactly as before.
+World 1 has none of these, so it is compiled exactly as before.
 Return to start (6 Dec 2026): if the world says return_to_start, every drone flies back to its start position
 before it lands; the return is an ordinary leg, planned and checked like all others.
-Buildings (world v2, 6 Dec 2026): 'buildings' in the world file are obstacles up to their height, like inspection objects.
+Buildings (World 2, 6 Dec 2026): 'buildings' in the world file are obstacles up to their height, like inspection objects.
 
 Run:
     python3 planner4d.py ../pipeline/examples/valid/v2_two_deliveries_then.json \
@@ -120,7 +120,7 @@ def build_program(mission, world, grid, steps):
             item["hold"] = steps["land"]
             home = pos[u]
             if world.get("limits", {}).get("return_to_start") and grid.cell(*prog["here"]) != grid.cell(*home):
-                # world v2: fly back to the start position first; the landing then happens there
+                # World 2: fly back to the start position first; the landing then happens there
                 prog["tasks"].append({"id": f"{t['id']}.home", "action": "goto", "after": item["after"], "leg": len(legs)})
                 legs.append({"uas": u, "task": f"{t['id']}.home", "target": "start position",
                              "start": grid.cell(*prog["here"]), "goal": grid.cell(*home)})
@@ -135,7 +135,7 @@ def build_program(mission, world, grid, steps):
 
 def airspace(world, grid, dt):
     """Cells the drones must not enter: obstacles (inspection objects, buildings, zones closed at all times) and
-    time-limited zones as (cells, first step, end step). World v1 has neither."""
+    time-limited zones as (cells, first step, end step). World 1 has neither."""
     def cells_in(x_min, x_max, y_min, y_max, z_top):
         i0, i1 = math.ceil((x_min - HALL["xmin"]) / grid.res - 1e-9), math.floor((x_max - HALL["xmin"]) / grid.res + 1e-9)
         j0, j1 = math.ceil((y_min - HALL["ymin"]) / grid.res - 1e-9), math.floor((y_max - HALL["ymin"]) / grid.res + 1e-9)
@@ -302,7 +302,7 @@ GRID_TOLERANCE_PCT = 0.5   # grid (10 cm) and time-step (0.4 s) rounding; the 20
 
 
 def battery_after(world, tl, dt, grid):
-    """World v2: battery at landing for the FINAL plan: the distance the drone will really fly (its waypoints)
+    """World 2: battery at landing for the FINAL plan: the distance the drone will really fly (its waypoints)
     plus all hovering, including waiting the compiler added (the validators' estimate cannot know it).
     Text if a drone would land below the reserve, else None."""
     lim = world.get("limits", {})
@@ -325,7 +325,7 @@ def battery_after(world, tl, dt, grid):
 
 
 def camera_points(program, end, dt):
-    """Planned camera positions with their hover window [s], per drone (empty for world v1)."""
+    """Planned camera positions with their hover window [s], per drone (empty for World 1)."""
     out = {}
     for u, prog in program.items():
         for it in prog["tasks"]:
