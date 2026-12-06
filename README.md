@@ -93,6 +93,14 @@ missing. The scripts and the test stand-ins in [`tests/mocks/`](tests/mocks/) al
 
 ## Usage
 
+**Control panel (browser):** `python3 ui/panel.py` opens a local page (http://127.0.0.1:8765). Simulator tab: choose
+world 1 or the world v3 campus scene, start and stop Webots (optionally without the 3D window), see all eight drones.
+Mission tab: type a request, follow the model's answers and the validator messages round by round, see the mission
+and the 4D plan, preview the plan on a top-down map, and fly it with live drone positions. It calls the same code as
+the commands below and logs to the same files. Options: `--sim DIR`, `--planner PATH`, `--port 8765`. Details:
+[ui/README.md](ui/README.md).
+
+
 Run from `pipeline/`:
 
 ```bash
@@ -130,6 +138,7 @@ task1_simulation/   Task 1: first multi-drone flight
 pipeline/           Tasks 2-4 and 7: mission schema, world model, examples, LLM generation, validators,
                     simple executor (altitude layers), scoring, whole-chain script, evaluation
 task5_compiler/     Task 5: 4D compiler (planner4d.py), flight script (fly_4d.py), path checker
+ui/                 control panel in the browser (panel.py + panel.html): simulator, missions, live map
 scripts/            check_setup.sh, install_4dplanning.sh
 tests/mocks/        stand-ins for the simulator and Ollama
 docs/               documentation per task, results, references

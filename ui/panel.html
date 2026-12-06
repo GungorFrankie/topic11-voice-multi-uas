@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Topic 11 · Control panel</title>
+<link rel="icon" href="data:,">
+<style>
+:root{
+  --bg:#f3f5f9; --card:#fff; --ink:#18202e; --muted:#5d6779; --line:#dfe4ec; --soft:#eef2f8;
+  --navy:#00205b; --accent:#2f57b2; --ok:#16794a; --okbg:#e3f3ea; --warn:#9a5b00; --warnbg:#fdf1dc;
+  --bad:#b3203c; --badbg:#fbe8ec; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+header{display:flex;align-items:center;gap:18px;padding:10px 20px;background:var(--navy);color:#fff}
+header h1{font-size:16px;margin:0;font-weight:600;letter-spacing:.2px}
+header .sub{opacity:.7;font-size:12.5px}
+.chips{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.12);font-size:12.5px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:#8a94a6;flex:none}
+.dot.ok{background:#3ccf7e}.dot.warn{background:#ffb648}.dot.bad{background:#ff6b81}
+main{display:grid;grid-template-columns:minmax(420px,1fr) minmax(460px,1.15fr);gap:16px;padding:16px 20px;align-items:start}
+@media (max-width:1100px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.tabs{display:flex;gap:4px;margin:-4px 0 12px;border-bottom:1px solid var(--line)}
+.tab{border:0;background:none;padding:8px 14px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab.on{color:var(--navy);border-color:var(--navy)}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:16px 0 8px;font-weight:600}
+h2:first-child{margin-top:0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:6px 12px;font:inherit;cursor:pointer;color:var(--ink)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--navy);color:#fff}
+label.opt{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+select,input[type=number]{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink)}
+textarea{width:100%;min-height:64px;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;resize:vertical}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 14px;font:inherit;font-weight:600;cursor:pointer;color:var(--ink)}
+.btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.go{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.danger{color:var(--bad);border-color:#efc3cc}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.ex{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
+.ex button{border:1px dashed #c5cede;background:var(--soft);border-radius:999px;padding:3px 10px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--ink)}
+.msg{padding:8px 11px;border-radius:8px;margin:10px 0 0;white-space:pre-wrap;font-size:13px}
+.msg.info{background:var(--soft)}.msg.ok{background:var(--okbg);color:#0d5233}.msg.warn{background:var(--warnbg);color:#6b3f00}.msg.bad{background:var(--badbg);color:#7d1129}
+.msg:empty{display:none}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0 4px}
+.step{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12.5px;background:#fff}
+.step b{display:block;font-size:12.5px}
+.step span{color:var(--muted);font-size:11.5px}
+.step.active{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.step.done{background:var(--okbg);border-color:#bfe3cf}
+.step.fail{background:var(--badbg);border-color:#f0c2cc}
+.round{border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin:6px 0}
+.round .hd{display:flex;gap:8px;align-items:center;font-weight:600}
+.round ul{margin:5px 0 0;padding-left:18px;color:#3a4252}
+.rule{font:600 11px var(--mono);padding:1px 6px;border-radius:5px;background:var(--badbg);color:var(--bad)}
+.rule.ok{background:var(--okbg);color:var(--ok)}
+.tasks{display:flex;flex-direction:column;gap:6px}
+.trow{display:flex;gap:8px;align-items:flex-start}
+.tid{font:600 12px var(--mono);min-width:52px;padding-top:2px}
+.tseq{display:flex;flex-wrap:wrap;gap:4px}
+.t{font:12px var(--mono);padding:2px 7px;border-radius:6px;background:var(--soft);border:1px solid var(--line)}
+.t.after{border-color:#e8b04d;background:var(--warnbg)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:7px 9px}
+.kpi .v{font-size:17px;font-weight:650}
+.kpi .k{font-size:11.5px;color:var(--muted)}
+pre.log{background:#0f1626;color:#d8e0f0;font:12px/1.45 var(--mono);padding:9px 11px;border-radius:8px;max-height:230px;overflow:auto;margin:8px 0 0;white-space:pre-wrap}
+.drones{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.dr{border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:12.5px}
+.dr .id{display:flex;align-items:center;gap:6px;font:600 12.5px var(--mono)}
+.dr .ph{color:var(--muted)}
+.muted{color:var(--muted)} .small{font-size:12px}
+.mapcard{position:sticky;top:12px}
+#map text{paint-order:stroke;stroke:#fafbfd;stroke-width:3px;stroke-linejoin:round}
+#map{width:100%;height:auto;display:block;background:#fafbfd;border:1px solid var(--line);border-radius:8px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px}
+.timebar{display:flex;align-items:center;gap:10px;margin-top:10px}
+.timebar input[type=range]{flex:1}
+.mode{font:600 11.5px var(--mono);padding:2px 8px;border-radius:6px;background:var(--soft);color:var(--muted)}
+.mode.live{background:var(--okbg);color:var(--ok)} .mode.preview{background:#e8edff;color:var(--accent)}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Voice-driven multi-UAS mission planning</h1><div class="sub">Topic 11 · control panel</div></div>
+  <div class="chips">
+    <span class="chip"><span class="dot" id="c-sim"></span><span id="c-sim-t">Simulator</span></span>
+    <span class="chip"><span class="dot" id="c-scene"></span><span id="c-scene-t">Scene</span></span>
+    <span class="chip"><span class="dot" id="c-llm"></span><span id="c-llm-t">Ollama</span></span>
+    <span class="chip"><span class="dot" id="c-plan"></span><span id="c-plan-t">4DPlanning</span></span>
+  </div>
+</header>
+
+<main>
+<section class="card">
+  <div class="tabs">
+    <button class="tab on" data-tab="mission">Mission</button>
+    <button class="tab" data-tab="sim">Simulator</button>
+  </div>
+
+  <!-- ============================== MISSION -->
+  <div id="tab-mission">
+    <h2>1 · World and request</h2>
+    <div class="row">
+      <div class="seg" id="m-world"><button data-w="v1">World 1</button><button data-w="v3">World v3 campus</button></div>
+      <span class="small muted" id="m-world-note"></span>
+    </div>
+    <div class="ex" id="m-examples"></div>
+    <textarea id="m-req" placeholder="Type what the dispatcher says, e.g. “Bring the blood sample to the hospital, then the medicine to the lab.”"></textarea>
+
+    <div class="row" style="margin-top:10px">
+      <label class="opt">Correction rounds
+        <select id="m-rounds"><option>0</option><option>1</option><option selected>3</option></select></label>
+      <label class="opt">Drone choice
+        <select id="m-alloc"><option value="0">by the LLM</option><option value="1">by code (allocator)</option></select></label>
+      <label class="opt">Separation [m]
+        <input type="number" id="m-sep" value="0.4" min="0.2" max="1" step="0.05" style="width:80px"></label>
+      <label class="opt">Paths
+        <select id="m-planner"><option value="4d">4DPlanning</option><option value="straight">straight lines</option></select></label>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn primary" id="b-plan">Plan mission</button>
+      <button class="btn go" id="b-fly" disabled>Fly in Webots</button>
+      <button class="btn danger hidden" id="b-abort">Stop flight</button>
+      <span class="small muted" id="m-flyhint"></span>
+    </div>
+    <div class="msg" id="m-msg"></div>
+
+    <div id="m-out" class="hidden">
+      <div class="steps">
+        <div class="step" id="s-llm"><b>Language model</b><span>qwen3:4b</span></div>
+        <div class="step" id="s-val"><b>Validators</b><span>rules + correction</span></div>
+        <div class="step" id="s-comp"><b>4D compiler</b><span>paths + separation</span></div>
+        <div class="step" id="s-fly"><b>Flight</b><span>Webots</span></div>
+      </div>
+
+      <h2>2 · Model answers and validator checks</h2>
+      <div id="m-rounds-out"></div>
+
+      <div id="m-mission-box" class="hidden">
+        <h2>3 · Mission</h2>
+        <div class="small muted" id="m-reason" style="margin-bottom:6px"></div>
+        <div class="tasks" id="m-tasks"></div>
+      </div>
+
+      <div id="m-plan-box" class="hidden">
+        <h2>4 · Flight plan</h2>
+        <div class="kpis" id="m-kpis"></div>
+        <div class="small muted" style="margin-top:6px" id="m-planfile"></div>
+      </div>
+
+      <div id="m-fly-box" class="hidden">
+        <h2>5 · Flight</h2>
+        <div class="kpis" id="m-fkpis"></div>
+        <pre class="log" id="m-flylog"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================== SIMULATOR -->
+  <div id="tab-sim" class="hidden">
+    <h2>Scene</h2>
+    <div class="row">
+      <div class="seg" id="s-world"><button data-w="v1">World 1 (default)</button><button data-w="v3">World v3 campus</button></div>
+      <label class="small"><input type="checkbox" id="s-headless"> no 3D window (faster)</label>
+    </div>
+    <div class="small muted" style="margin-top:6px">The scene is switched when the simulator starts: campus = copy of
+      <code>crazyflie_campus.wbt</code>, world 1 = the file from git.</div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn primary" id="b-start">Start simulator</button>
+      <button class="btn" id="b-stop">Stop simulator</button>
+      <button class="btn hidden" id="b-force">Start anyway</button>
+    </div>
+    <div class="msg" id="s-msg"></div>
+    <div class="msg warn" id="s-hint"></div>
+
+    <h2>Drones</h2>
+    <div class="drones" id="s-drones"></div>
+
+    <h2>Launcher output</h2>
+    <pre class="log" id="s-log">(started from a terminal: its output stays in that terminal)</pre>
+    <div class="small muted" style="margin-top:6px" id="s-dir"></div>
+  </div>
+</section>
+
+<!-- ============================== MAP -->
+<section class="card mapcard">
+  <div class="row" style="justify-content:space-between">
+    <h2 style="margin:0" id="map-title">Map</h2>
+    <span class="mode" id="map-mode">start positions</span>
+  </div>
+  <svg id="map" viewBox="0 0 440 440" role="img" aria-label="Top-down map of the world with drones and planned paths"></svg>
+  <div class="timebar" id="tbar">
+    <button class="btn" id="b-play" disabled>▶ Preview</button>
+    <select id="p-speed"><option value="1">1×</option><option value="4" selected>4×</option><option value="10">10×</option></select>
+    <input type="range" id="p-t" min="0" max="0" step="0.1" value="0" disabled>
+    <span class="small" id="p-tl" style="min-width:76px;text-align:right">t = 0.0 s</span>
+  </div>
+  <div class="legend" id="legend"></div>
+</section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const COLORS = ["#2F57B2","#E8892B","#1E9E8C","#C0392B","#7B4FB8","#A47A12","#D6589F","#4A8C3A"];
+const DRONES = ["cf231","cf232","cf233","cf234","cf235","cf236","cf237","cf238"];
+const color = u => COLORS[DRONES.indexOf(u) % COLORS.length] || "#555";
+const NAMES = {v1:"World 1", v3:"World v3 campus", modified:"modified scene", missing:"scene not found"};
+const EXAMPLES = {
+  v1: ["Bring the blood sample to the hospital, then the medicine to the lab.",
+       "Bring the blood sample to the hospital and the medicine to the lab at the same time.",
+       "Use cf232 to take the medicine to the hospital.",
+       "Bring the heavy box to the lab."],
+  v3: ["Check the roof panels after the storm.",
+       "Bring the blood sample to the lab while a camera drone inspects the antenna mast.",
+       "The ER is out of antibiotics.",
+       "Inspect the water tank, then bring the test kits to ward B.",
+       "Bring the heavy box to the pharmacy."]
+};
+let S = null, worlds = {}, mWorld = null, sWorld = null, lastJobN = 0;
+let preview = {t:0, playing:false, last:0}, mapKey = "";
+
+async function api(path, body){
+  const r = await fetch(path, body === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  return r.json();
+}
+async function world(name){ if(!worlds[name]) worlds[name] = await api("/api/world/"+name); return worlds[name]; }
+function esc(s){ return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function setMsg(el, text, kind="info"){ el.className = "msg " + kind; el.textContent = text || ""; }
+function seg(el, val){ el.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.w === val)); }
+
+// ---------------------------------------------------------------- tabs and controls
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === b));
+  $("#tab-mission").classList.toggle("hidden", b.dataset.tab !== "mission");
+  $("#tab-sim").classList.toggle("hidden", b.dataset.tab !== "sim");
+});
+function chooseMissionWorld(w){
+  mWorld = w; seg($("#m-world"), w);
+  $("#m-examples").innerHTML = EXAMPLES[w].map(e => `<button>${esc(e)}</button>`).join("");
+  $("#m-examples").querySelectorAll("button").forEach(b => b.onclick = () => $("#m-req").value = b.textContent);
+  $("#m-alloc").disabled = w !== "v3"; if (w !== "v3") $("#m-alloc").value = "0";
+  if (!S?.job || S.job.opts.world !== w) { preview.t = 0; preview.playing = false; }
+  drawMap();
+}
+$("#m-world").querySelectorAll("button").forEach(b => b.onclick = () => chooseMissionWorld(b.dataset.w));
+$("#s-world").querySelectorAll("button").forEach(b => b.onclick = () => { sWorld = b.dataset.w; seg($("#s-world"), sWorld); });
+
+$("#b-plan").onclick = async () => {
+  const body = {world:mWorld, request:$("#m-req").value, rounds:+$("#m-rounds").value, allocator:$("#m-alloc").value === "1",
+                sep:+$("#m-sep").value, planner:$("#m-planner").value};
+  const r = await api("/api/plan", body);
+  setMsg($("#m-msg"), r.ok ? "Sent to the language model ..." : r.message, r.ok ? "info" : "bad");
+  preview = {t:0, playing:false, last:0};
+  refresh();
+};
+$("#b-fly").onclick = async () => {
+  const r = await api("/api/fly", {}); preview.playing = false;
+  if (!r.ok) setMsg($("#m-msg"), r.message, "bad");
+  refresh();
+};
+$("#b-abort").onclick = async () => { const r = await api("/api/abort", {}); setMsg($("#m-msg"), r.message, r.ok ? "warn" : "bad"); };
+async function simStart(force){
+  const r = await api("/api/sim/start", {world:sWorld, headless:$("#s-headless").checked, force});
+  setMsg($("#s-msg"), r.message, r.ok ? "info" : "bad");
+  $("#b-force").classList.toggle("hidden", r.ok || !/Leftovers/.test(r.message));
+}
+$("#b-start").onclick = () => simStart(false);
+$("#b-force").onclick = () => simStart(true);
+$("#b-stop").onclick = async () => { const r = await api("/api/sim/stop", {}); setMsg($("#s-msg"), r.message, r.ok ? "info" : "bad"); };
+
+$("#b-play").onclick = () => { preview.playing = !preview.playing; preview.last = performance.now();
+  if (preview.playing && preview.t >= planEnd() - 0.05) preview.t = 0; drawMap(); };
+$("#p-t").oninput = e => { preview.t = +e.target.value; preview.playing = false; drawMap(); };
+
+// ---------------------------------------------------------------- state
+async function refresh(){
+  try { S = await api("/api/state"); } catch(e){ $("#c-sim-t").textContent = "panel server stopped"; return; }
+  const sim = S.sim;
+  $("#c-sim").className = "dot " + (sim.ready ? "ok" : sim.answering || sim.busy ? "warn" : "");
+  $("#c-sim-t").textContent = sim.ready ? "Simulator READY" : sim.busy === "starting" ? "Simulator starting ..." :
+                              sim.busy === "stopping" ? "Simulator stopping ..." : sim.answering ? "Simulator not ready" : "Simulator off";
+  $("#c-scene").className = "dot " + (sim.scene === "v1" || sim.scene === "v3" ? "ok" : "bad");
+  $("#c-scene-t").textContent = "Scene: " + (NAMES[sim.scene] || sim.scene);
+  $("#c-llm").className = "dot " + (S.ollama ? "ok" : "bad"); $("#c-llm-t").textContent = S.ollama ? "Ollama " + S.model : "Ollama off";
+  $("#c-plan").className = "dot " + (S.planner_found ? "ok" : "warn"); $("#c-plan-t").textContent = S.planner_found ? "4DPlanning" : "4DPlanning not found";
+  if (!S.planner_found && $("#m-planner").value === "4d" && !S.job) $("#m-planner").value = "straight";
+  if (!mWorld) chooseMissionWorld(sim.scene === "v3" ? "v3" : "v1");
+  if (!sWorld) { sWorld = sim.scene === "v3" ? "v3" : "v1"; seg($("#s-world"), sWorld); }
+  renderSim(sim); renderJob(S.job);
+  drawMap();
+  setTimeout(refresh, S.job && S.job.fly.running ? 400 : 800);
+}
+
+function renderSim(sim){
+  $("#b-start").disabled = sim.answering || sim.by_panel || !!sim.busy;
+  $("#b-stop").disabled = !(sim.answering || sim.by_panel);
+  $("#s-hint").textContent = sim.hint || "";
+  $("#s-dir").textContent = "Simulator folder: " + sim.dir;
+  if (sim.log.length) { const el = $("#s-log"), end = el.scrollTop + el.clientHeight >= el.scrollHeight - 8;
+    el.textContent = sim.log.join("\n"); if (end) el.scrollTop = el.scrollHeight; }
+  $("#s-drones").innerHTML = DRONES.map(u => {
+    const d = sim.drones[u] || {};
+    const pos = d.x == null ? "–" : `${d.x.toFixed(2)}, ${d.y.toFixed(2)}, ${d.z.toFixed(2)}`;
+    return `<div class="dr"><div class="id"><span class="dot ${d.ok ? "ok" : d.phase ? "warn" : ""}"></span>${u}</div>
+      <div class="ph">${esc(d.phase || "no answer")}</div><div class="small">${pos}</div></div>`;
+  }).join("");
+}
+
+function stepState(job){
+  const st = {llm:"", val:"", comp:"", fly:""};
+  if (!job) return st;
+  const g = job.stage, rounds = job.rounds || [];
+  if (g === "llm") { st.llm = "active"; st.val = rounds.length ? "active" : ""; }
+  else if (g === "error" && !job.result) st.llm = "fail";
+  else { st.llm = "done"; st.val = job.result && job.result.outcome.startsWith("valid") ? "done" : "fail"; }
+  if (g === "compile") st.comp = "active";
+  if (["planned","flying","flown","flight_failed"].includes(g)) st.comp = "done";
+  if (g === "refused" && job.plan) st.comp = "fail";
+  if (g === "refused" && !job.plan && job.result && job.result.outcome === "model refused") st.val = "done";
+  if (g === "flying") st.fly = "active"; if (g === "flown") st.fly = "done"; if (g === "flight_failed") st.fly = "fail";
+  return st;
+}
+
+function renderJob(job){
+  const sim = S.sim;
+  const canFly = job && ["planned","flown","flight_failed"].includes(job.stage);
+  const busy = job && ["llm","compile","flying"].includes(job.stage);
+  $("#b-plan").disabled = busy;
+  $("#b-fly").disabled = !(canFly && sim.ready && sim.scene === job.opts.world);
+  $("#b-abort").classList.toggle("hidden", !(job && job.fly.running));
+  $("#m-flyhint").textContent = canFly && !sim.ready ? "Start the simulator to fly." :
+    canFly && sim.scene !== job.opts.world ? `The simulator shows ${NAMES[sim.scene] || sim.scene}; the plan is for ${NAMES[job.opts.world]}.` : "";
+  if (!job) return;
+  $("#m-out").classList.remove("hidden");
+  if (job.n !== lastJobN) { lastJobN = job.n; if (job.opts.world !== mWorld) chooseMissionWorld(job.opts.world); $("#m-req").value = job.opts.request; }
+  const kind = {error:"bad", refused:"warn", flight_failed:"bad", flown:"ok", planned:"ok"}[job.stage] || "info";
+  setMsg($("#m-msg"), job.message + (["llm","compile"].includes(job.stage) ? `  (${job.elapsed} s)` : ""), kind);
+  const st = stepState(job);
+  for (const [k, id] of [["llm","#s-llm"],["val","#s-val"],["comp","#s-comp"],["fly","#s-fly"]]) $(id).className = "step " + st[k];
+
+  $("#m-rounds-out").innerHTML = (job.rounds || []).map(r => {
+    const ok = !r.errors.length, tasks = r.mission && r.mission.tasks ? r.mission.tasks.length : 0;
+    return `<div class="round"><div class="hd">${r.round === 0 ? "First answer" : "Correction " + r.round}
+      <span class="rule ${ok ? "ok" : ""}">${ok ? "valid" : r.errors.length + " error" + (r.errors.length > 1 ? "s" : "")}</span>
+      <span class="small muted">${tasks} tasks${r.allocator ? " · drones chosen by code" : ""}</span></div>
+      ${ok ? "" : "<ul>" + r.errors.slice(0, 6).map(e => `<li><span class="rule">${esc(e.rule)}</span> ${esc(e.message)}</li>`).join("") + "</ul>"}</div>`;
+  }).join("") || `<div class="small muted">waiting for the first answer ...</div>`;
+
+  const m = job.mission;
+  $("#m-mission-box").classList.toggle("hidden", !m);
+  if (m) {
+    $("#m-reason").textContent = (m.tasks.length ? "Reasoning: " : "") + (m.reasoning || "");
+    const by = {}; m.tasks.forEach(t => (by[t.uas] = by[t.uas] || []).push(t));
+    $("#m-tasks").innerHTML = Object.entries(by).map(([u, ts]) => `<div class="trow"><span class="tid" style="color:${color(u)}">${u}</span>
+      <span class="tseq">${ts.map(t => `<span class="t ${t.after ? "after" : ""}" title="${esc(t.id)}">${esc(t.action)}${t.target ? " " + esc(t.target) : ""}${t.parcel ? " " + esc(t.parcel) : ""}${t.duration_s ? " " + t.duration_s + " s" : ""}${t.after ? " · after " + esc([].concat(t.after).join(",")) : ""}</span>`).join("")}</span></div>`).join("")
+      || `<div class="small muted">No tasks: the request is refused.</div>`;
+  }
+  const p = job.plan;
+  $("#m-plan-box").classList.toggle("hidden", !p);
+  if (p) {
+    const end = p.trajectories ? Math.max(...Object.values(p.trajectories).map(w => w[w.length-1].t)) : 0;
+    $("#m-kpis").innerHTML = p.status !== "OK" ? `<div class="kpi" style="grid-column:1/-1"><div class="v" style="color:var(--bad)">refused</div><div class="k">${esc(p.reason)}</div></div>` :
+      (p.min_distance_m == null ? kpi("–", "closest distance (one drone)") : kpi(`${p.min_distance_m} m`, `closest distance (≥ ${p.min_sep_m} m)`)) + kpi(p.repairs, "repairs (delays)") +
+      kpi(`${end.toFixed(1)} s`, "mission time (simulated)") + kpi(`${p.planning_time_s} s`, "planning time");
+    $("#m-planfile").innerHTML = job.plan_file ? `Plan: <code>${esc(job.plan_file.split("/pipeline/")[1] || job.plan_file)}</code> · <a href="/api/plan.png" target="_blank">figure</a>` : "";
+  }
+  const f = job.fly;
+  $("#m-fly-box").classList.toggle("hidden", !f.lines.length);
+  if (f.lines.length) {
+    const el = $("#m-flylog"), atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 8;
+    el.textContent = f.lines.join("\n"); if (atEnd) el.scrollTop = el.scrollHeight;
+    const r = f.result, pick = (s, re) => (s && s.match(re) || [])[1];
+    $("#m-fkpis").innerHTML = Object.keys(r).length ? kpi(r.result ? r.result.replace("Result: ", "") : "–", "result") +
+      kpi(pick(r.distance, /distance between flying drones: ([\d.]+ m)/) || "–", "closest real distance") +
+      kpi(pick(r.tracking, /mean ([\d.]+ m)/) || "–", "tracking error (mean)") +
+      kpi(r.camera ? pick(r.camera, /reached: (\d+\/\d+)/) : (pick(r.time, /used: ([\d.]+ s)/) || "–"), r.camera ? "camera positions" : "real time") : "";
+  }
+}
+function kpi(v, k){ return `<div class="kpi"><div class="v">${esc(v)}</div><div class="k">${esc(k)}</div></div>`; }
+
+// ---------------------------------------------------------------- map
+function planEnd(){ const p = S?.job?.plan; if (!p || !p.trajectories) return 0;
+  return Math.max(...Object.values(p.trajectories).map(w => w[w.length-1].t)); }
+function at(wps, t){
+  if (t <= wps[0].t) return wps[0];
+  for (let i = 1; i < wps.length; i++) if (t <= wps[i].t) {
+    const a = wps[i-1], b = wps[i], f = (t - a.t) / Math.max(b.t - a.t, 1e-9);
+    return {x:a.x + f*(b.x-a.x), y:a.y + f*(b.y-a.y), z:a.z + f*(b.z-a.z)};
+  }
+  return wps[wps.length-1];
+}
+function tick(now){
+  if (preview.playing) {
+    preview.t += (now - preview.last) / 1000 * +$("#p-speed").value;
+    if (preview.t >= planEnd()) { preview.t = planEnd(); preview.playing = false; }
+    drawMap();
+  }
+  preview.last = now; requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+function drawMap(){
+  const w = worlds[mWorld]; if (!w) { if (mWorld) world(mWorld).then(drawMap); return; }
+  const job = S?.job && S.job.opts.world === mWorld ? S.job : null;
+  const plan = job && job.plan && job.plan.status === "OK" ? job.plan : null;
+  const flying = job && job.fly.running, sim = S?.sim;
+  const live = sim && sim.answering && sim.scene === mWorld && (flying || !plan || !preview.playing && preview.t === 0);
+  // extent: everything in the world, at least 4 m x 4 m
+  const xs = [], ys = [];
+  w.places.forEach(p => { xs.push(p.x); ys.push(p.y); }); w.uas.forEach(u => { xs.push(u.position.x); ys.push(u.position.y); });
+  (w.buildings || []).concat(w.inspection_objects || []).forEach(o => { xs.push(o.x - o.size_m[0]/2, o.x + o.size_m[0]/2); ys.push(o.y - o.size_m[1]/2, o.y + o.size_m[1]/2); });
+  (w.no_fly_zones || []).forEach(z => { xs.push(z.x_min, z.x_max); ys.push(z.y_min, z.y_max); });
+  const half = Math.max(2, ...xs.map(Math.abs), ...ys.map(Math.abs)) + 0.25, PX = 440 / (2*half);
+  const X = x => (x + half) * PX, Y = y => (half - y) * PX, L = v => v * PX;
+  let g = "";
+  for (let v = -Math.floor(half); v <= Math.floor(half); v++)
+    g += `<line x1="${X(v)}" y1="0" x2="${X(v)}" y2="440" stroke="#e6eaf1"/><line x1="0" y1="${Y(v)}" x2="440" y2="${Y(v)}" stroke="#e6eaf1"/>`;
+  (w.no_fly_zones || []).forEach(z => {
+    const timed = z.closed !== "always";
+    g += `<rect x="${X(z.x_min)}" y="${Y(z.y_max)}" width="${L(z.x_max-z.x_min)}" height="${L(z.y_max-z.y_min)}" fill="#d20f41" fill-opacity="${timed ? .07 : .14}" stroke="#d20f41" stroke-opacity=".5" ${timed ? 'stroke-dasharray="4 3"' : ""}/>
+      <text x="${X((z.x_min+z.x_max)/2)}" y="${Y(z.y_max)+11}" font-size="8.5" fill="#a00a30" text-anchor="middle">${esc(z.name.replace("_"," "))}${timed ? " · until " + z.closed_until_s + " s" : ""}</text>`;
+  });
+  (w.buildings || []).forEach(b => g += `<rect x="${X(b.x-b.size_m[0]/2)}" y="${Y(b.y+b.size_m[1]/2)}" width="${L(b.size_m[0])}" height="${L(b.size_m[1])}" fill="#3e4c59" rx="2"/>
+      <text x="${X(b.x)}" y="${Y(b.y)+3}" font-size="9" fill="#fff" text-anchor="middle" style="stroke:none">${b.height_m} m</text>`);
+  (w.inspection_objects || []).forEach(o => g += `<rect x="${X(o.x-o.size_m[0]/2)}" y="${Y(o.y+o.size_m[1]/2)}" width="${Math.max(L(o.size_m[0]),4)}" height="${Math.max(L(o.size_m[1]),4)}" fill="#9aa5b1" rx="1"/>
+      <text x="${X(o.x)}" y="${Y(o.y+o.size_m[1]/2)-5}" font-size="9.5" fill="#4b5563" text-anchor="middle" font-style="italic">${esc(o.label || o.name)}</text>`);
+  w.places.forEach(p => g += `<rect x="${X(p.x)-5}" y="${Y(p.y)-5}" width="10" height="10" fill="#fff" stroke="#323f4b" stroke-width="1.4"/>
+      <text x="${X(p.x)}" y="${Y(p.y)+17}" font-size="10.5" font-weight="600" fill="#323f4b" text-anchor="middle">${esc(p.name.replace("_"," "))}</text>`);
+  w.uas.forEach(u => g += `<circle cx="${X(u.position.x)}" cy="${Y(u.position.y)}" r="6" fill="none" stroke="${color(u.id)}" stroke-width="1.5" stroke-dasharray="2 2"/>`);
+  if (plan) {
+    Object.entries(plan.trajectories).forEach(([u, wps]) =>
+      g += `<polyline points="${wps.map(p => X(p.x)+","+Y(p.y)).join(" ")}" fill="none" stroke="${color(u)}" stroke-width="2" stroke-opacity=".55" stroke-linejoin="round"/>`);
+    Object.entries(plan.camera_points || {}).forEach(([u, cps]) => cps.forEach(c =>
+      g += `<circle cx="${X(c.x)}" cy="${Y(c.y)}" r="3" fill="#fff" stroke="${color(u)}" stroke-width="1.5"/>`));
+  }
+  // drones: live telemetry, or the plan preview, or the start positions
+  let mode = "start positions", pos = {};
+  if (live && !(plan && (preview.playing || preview.t > 0) && !flying)) {
+    mode = flying ? "live · flight" : "live · simulator";
+    Object.entries(sim.drones).forEach(([u, d]) => { if (d.x != null) pos[u] = d; });
+  } else if (plan) {
+    mode = "preview of the plan";
+    Object.entries(plan.trajectories).forEach(([u, wps]) => pos[u] = at(wps, preview.t));
+  } else w.uas.forEach(u => pos[u.id] = {...u.position});
+  Object.entries(pos).forEach(([u, p]) => {
+    const air = p.z > 0.08;
+    g += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${air ? 8 : 6.5}" fill="${air ? color(u) : "#fff"}" stroke="${color(u)}" stroke-width="2.2"/>
+      <text x="${X(p.x)+10}" y="${Y(p.y)-8}" font-size="9.5" font-weight="600" fill="${color(u)}">${u}${air ? " " + p.z.toFixed(1) + " m" : ""}</text>`;
+  });
+  $("#map").innerHTML = g;
+  $("#map-title").textContent = "Map · " + NAMES[mWorld];
+  const mm = $("#map-mode"); mm.textContent = mode; mm.className = "mode " + (mode.startsWith("live") ? "live" : mode.startsWith("preview") ? "preview" : "");
+  const end = planEnd(), slider = $("#p-t");
+  $("#b-play").disabled = !plan || flying; slider.disabled = !plan || flying;
+  slider.max = end.toFixed(1); slider.value = preview.t.toFixed(1);
+  $("#b-play").textContent = preview.playing ? "❚❚ Pause" : "▶ Preview";
+  $("#p-tl").textContent = `t = ${(flying ? 0 : preview.t).toFixed(1)} s`;
+  if (flying) $("#p-tl").textContent = "live";
+  const key = mWorld + (plan ? 1 : 0);
+  if (key !== mapKey) { mapKey = key;
+    $("#legend").innerHTML = `<span><i style="background:#fff;border:1.4px solid #323f4b"></i>place</span>` +
+      (w.buildings ? `<span><i style="background:#3e4c59"></i>building (height)</span><span><i style="background:#9aa5b1"></i>inspection object</span><span><i style="background:#d20f41;opacity:.25"></i>no-fly zone</span>` : "") +
+      `<span><i style="border:1.5px dashed #2F57B2;border-radius:50%"></i>start position</span><span><i style="background:#2F57B2;border-radius:50%"></i>drone in the air</span>` +
+      (plan ? `<span><i style="background:#2F57B2;opacity:.55;height:3px;vertical-align:3px"></i>planned path</span><span><i style="border:1.5px solid #2F57B2;border-radius:50%;background:#fff"></i>camera position</span>` : "");
+  }
+}
+refresh();
+</script>
+</body>
+</html>

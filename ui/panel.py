@@ -1,0 +1,477 @@
+#!/usr/bin/env python3
+"""
+panel.py - local control panel for the Topic 11 pipeline (opens in the browser).
+
+    python3 ui/panel.py                 # then open http://127.0.0.1:8765 (opened automatically)
+
+Simulator: choose the scene (world 1 or the campus of world v3), start and stop Webots, see all eight drones.
+Mission:   type a request -> local LLM + validators with correction rounds -> 4D compiler -> fly in Webots,
+           with a live top-down map. A plan can be previewed on the map without the simulator.
+
+The panel calls the pipeline's own code (generate_mission.run_one, validators.validate, planner4d.compile4d,
+fly_4d.py), so every run is the same as on the command line and is logged to the same files
+(pipeline/logs/llm_runs.csv, pipeline/logs/pipeline_runs.csv, flight logs in pipeline/logs).
+Only the Python standard library and `requests` are needed; it listens on 127.0.0.1 only.
+
+Options: --sim DIR (simulator, default ~/FEDT-Bigrid-UAS/cps.asset.crazyflie), --planner PATH (4DPlanning
+preflight_plan), --port 8765, --no-browser.
+"""
+import argparse
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+import webbrowser
+from argparse import Namespace
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import requests
+
+ROOT = Path(__file__).resolve().parent.parent
+PIPE, COMP = ROOT / "pipeline", ROOT / "task5_compiler"
+sys.path[:0] = [str(PIPE), str(COMP)]
+import generate_mission as gm                       # noqa: E402  (Tasks 3 + 4)
+import planner4d                                    # noqa: E402  (Task 5)
+import run_pipeline as rp                           # noqa: E402  (same latency log as the command line)
+from check_missions import load_schema              # noqa: E402
+from validators import validate                     # noqa: E402
+
+WORLDS = {"v1": PIPE / "world.json", "v3": PIPE / "world_v3.json"}
+WORLD_NAMES = {"v1": "World 1 (default scene)", "v3": "World v3 (campus scene)"}
+SCENE = Path("simulation/ds-crazyflies-ext")
+DRONES = [f"cf{i}" for i in range(231, 239)]
+HOST, FIRST_PORT = "http://127.0.0.1", 5000
+SUDO_CLEAN = "cd {sim} && sudo rm -rf .runtime && mkdir .runtime"
+
+
+def now():
+    return datetime.now().strftime("%H:%M:%S")
+
+
+# ------------------------------------------------------------------------------------------------ simulator
+class Simulator:
+    def __init__(self, sim_dir):
+        self.dir = Path(sim_dir).expanduser()
+        self.proc, self.log, self.hint, self.busy = None, deque(maxlen=60), "", ""
+        self.drones, self.lock = {}, threading.Lock()
+        self.pool = ThreadPoolExecutor(len(DRONES))
+        threading.Thread(target=self._poll, daemon=True).start()
+
+    # -- scene: which world file Webots will load
+    def wbt(self, name="crazyflie.wbt"):
+        return self.dir / SCENE / name
+
+    def scene(self):
+        try:
+            if self.wbt().read_bytes() == self.wbt("crazyflie_campus.wbt").read_bytes():
+                return "v3"
+            r = subprocess.run(["git", "-C", str(self.dir), "diff", "--quiet", "HEAD", "--", str(SCENE / "crazyflie.wbt")])
+            return "v1" if r.returncode == 0 else "modified"
+        except OSError:
+            return "missing"
+
+    def set_scene(self, world):
+        if world == self.scene():
+            return
+        if world == "v3":
+            shutil.copyfile(self.wbt("crazyflie_campus.wbt"), self.wbt())
+        else:
+            subprocess.run(["git", "-C", str(self.dir), "checkout", "--", str(SCENE / "crazyflie.wbt")], check=True)
+        self.say(f"scene set to {WORLD_NAMES[world]}")
+
+    # -- drones
+    def _status(self, uas):
+        url = f"{HOST}:{FIRST_PORT + int(uas[2:]) - 231}/status"
+        try:
+            s = requests.get(url, timeout=0.4).json()
+            p = (s.get("telemetry") or {}).get("position") or [None] * 3
+            return {"ok": bool(s.get("connected")) and not s.get("error"), "phase": s.get("phase"), "error": s.get("error"),
+                    "x": p[0], "y": p[1], "z": p[2], "t": s.get("sim_time")}
+        except (requests.RequestException, ValueError):
+            return {"ok": False, "phase": None}
+
+    def _poll(self):
+        while True:
+            res = dict(zip(DRONES, self.pool.map(self._status, DRONES)))
+            with self.lock:
+                self.drones = res
+            time.sleep(0.4)
+
+    def answering(self):
+        return any(d.get("phase") is not None for d in self.drones.values())
+
+    def ready(self):
+        return all(d.get("ok") for d in self.drones.values()) and len(self.drones) == len(DRONES)
+
+    # -- start / stop
+    def say(self, line):
+        self.log.append(f"{now()}  {line.rstrip()}")
+
+    def _read(self, proc):
+        for line in proc.stdout:
+            self.say(line)
+            low = line.lower()
+            if "password" in low or "terminal is required" in low:
+                self.hint = ("Docker needs sudo here, and the panel cannot type a password. Either add yourself to "
+                             "the docker group once (sudo usermod -aG docker $USER, then log out and in), or start the "
+                             "simulator in a terminal; the panel still shows it and flies missions.")
+        code = proc.wait()
+        self.say(f"launcher ended (exit code {code})")
+        if code not in (0, 130, -2) and not self.hint:
+            self.hint = ("The simulator did not start. If old sockets are left from a crash, clean up once in a terminal: "
+                         + SUDO_CLEAN.format(sim=self.dir))
+        self.busy = ""
+
+    @staticmethod
+    def docker_ok():
+        """The launcher uses docker, or sudo docker; the panel has no terminal to type a sudo password."""
+        try:
+            probe = subprocess.run(["docker", "info", "--format", "{{.ServerVersion}}"], capture_output=True, text=True, timeout=15)
+            if probe.returncode == 0:
+                return True, ""
+            if subprocess.run(["sudo", "-n", "docker", "info"], capture_output=True, timeout=15).returncode == 0:
+                return True, ""
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return False, f"Docker is not available ({e})."
+        if "permission denied" in (probe.stderr or "").lower():
+            return False, ("Docker needs sudo on this computer, and the panel cannot type a password. One-time fix in a "
+                           "terminal: sudo usermod -aG docker $USER, then close all WSL terminals and run wsl --shutdown "
+                           "in Windows. Until then, start the simulator in a terminal; the panel still sees it and flies missions.")
+        return False, "Docker is not running. Start Docker (sudo service docker start), then press Start again."
+
+    def clean_runtime(self):
+        """Remove leftovers of an earlier run; returns the entries that only root can remove."""
+        rt, stuck = self.dir / ".runtime", []
+        rt.mkdir(exist_ok=True)
+        for p in rt.iterdir():
+            try:
+                shutil.rmtree(p) if p.is_dir() and not p.is_symlink() else p.unlink()
+            except OSError:
+                stuck.append(p.name)
+        return stuck
+
+    def start(self, world, headless=False, force=False):
+        if self.proc and self.proc.poll() is None or self.answering():
+            return False, "The simulator is already running. Stop it first."
+        if not (self.dir / "controller/cf.PyControl/bin/start_dssim_docker.sh").exists():
+            return False, f"Simulator not found in {self.dir}. Start the panel with --sim DIR."
+        self.hint = ""
+        ok, why = self.docker_ok()
+        if not ok:
+            return False, why
+        self.set_scene(world)
+        stuck = self.clean_runtime()
+        if stuck and not force:
+            return False, ("Leftovers of an earlier run belong to root (" + ", ".join(stuck[:4]) + "). Run once in a "
+                           "terminal, then press Start again:\n  " + SUDO_CLEAN.format(sim=self.dir))
+        cmd = ["bash", "controller/cf.PyControl/bin/start_dssim_docker.sh", "webots"] + (["--headless"] if headless else [])
+        self.say("$ " + " ".join(cmd))
+        self.proc = subprocess.Popen(cmd, cwd=self.dir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                     stdin=subprocess.DEVNULL, start_new_session=True, bufsize=1)
+        self.busy = "starting"
+        threading.Thread(target=self._read, args=(self.proc,), daemon=True).start()
+        return True, "Starting; wait for READY (about 1 minute)."
+
+    def stop(self):
+        if self.proc and self.proc.poll() is None:
+            os.killpg(self.proc.pid, signal.SIGINT)              # like Ctrl+C: the launcher stops its containers
+            self.busy = "stopping"
+            return True, "Stopping (up to 30 s)."
+        info = self.dir / ".runtime/launcher.json"
+        if info.exists():                                        # started in a terminal
+            try:
+                os.kill(json.loads(info.read_text())["pid"], signal.SIGINT)
+                self.busy = "stopping"
+                return True, "Sent Ctrl+C to the launcher that was started in a terminal."
+            except (OSError, ValueError, KeyError) as e:
+                return False, f"Could not stop it ({e}). Press Ctrl+C in its terminal."
+        return False, "No running simulator found. If Webots is still open, press Ctrl+C in its terminal."
+
+    def state(self):
+        with self.lock:
+            drones = dict(self.drones)
+        if self.busy == "starting" and self.ready():
+            self.busy = ""
+        if self.busy == "stopping" and not self.answering() and not (self.proc and self.proc.poll() is None):
+            self.busy = ""
+        return {"scene": self.scene(), "answering": self.answering(), "ready": self.ready(), "busy": self.busy,
+                "by_panel": bool(self.proc and self.proc.poll() is None), "log": list(self.log)[-40:],
+                "hint": self.hint, "dir": str(self.dir), "drones": drones}
+
+
+# ------------------------------------------------------------------------------------------------ mission job
+class Job:
+    """One request through the pipeline. Only one job runs at a time."""
+
+    def __init__(self, n, opts, world_file):
+        self.n, self.opts, self.t0 = n, opts, time.time()
+        self.world = json.loads(Path(world_file).read_text())
+        self.stage, self.message, self.mission, self.result = "llm", "The language model is writing the mission ...", None, None
+        self.stamp, self.rounds_cache, self.plan, self.plan_file, self.row = None, {}, None, None, {}
+        self.fly_proc, self.fly_lines, self.fly_result = None, [], {}
+
+    # rounds are read back from the files run_one writes, so they also show up while the model is still working
+    def _stamp_guess(self):
+        llm = PIPE / "logs" / "llm"
+        for p in sorted(llm.glob("*_prompt.txt"), reverse=True)[:20]:
+            if p.stat().st_mtime >= self.t0 - 1 and self.opts["request"] in p.read_text(errors="ignore"):
+                return p.name[: -len("_prompt.txt")]
+        return None
+
+    def rounds(self):
+        stamp = self.stamp or self._stamp_guess()
+        if not stamp:
+            return []
+        out, llm = [], PIPE / "logs" / "llm"
+        for r in range(4):
+            f = llm / f"{stamp}_answer{r}.txt"
+            if not f.exists():
+                break
+            key = (f.name, f.stat().st_mtime)
+            if key not in self.rounds_cache:
+                alloc = llm / f"{stamp}_answer{r}_alloc.json"
+                try:
+                    m = json.loads(alloc.read_text()) if alloc.exists() else gm.extract_json(f.read_text().split("\n\n----- thinking")[0])
+                    errs = validate(m, self.world)
+                except (ValueError, json.JSONDecodeError) as e:
+                    m, errs = None, [{"rule": "S0", "task": "", "message": f"the answer is not a JSON object ({e})."}]
+                self.rounds_cache[key] = {"round": r, "mission": m, "errors": errs, "allocator": alloc.exists()}
+            out.append(self.rounds_cache[key])
+        return out
+
+    def public(self):
+        fly = {"running": bool(self.fly_proc and self.fly_proc.poll() is None), "lines": self.fly_lines[-200:],
+               "result": self.fly_result}
+        plan = None
+        if self.plan:
+            plan = {k: self.plan.get(k) for k in ("status", "reason", "min_distance_m", "closest_pair", "closest_at_s",
+                                                  "repairs", "planning_time_s", "min_sep_m", "trajectories",
+                                                  "camera_points", "history")}
+        return {"n": self.n, "opts": self.opts, "stage": self.stage, "message": self.message, "elapsed": round(time.time() - self.t0),
+                "rounds": self.rounds(), "mission": self.mission, "result": self.result, "plan": plan,
+                "plan_file": str(self.plan_file) if self.plan_file else None, "fly": fly, "row": self.row}
+
+    # ---- stages 1-3 (same steps and logs as run_pipeline.py)
+    def run(self):
+        o, t_all = self.opts, time.time()
+        self.row = {"time": datetime.now().strftime("%Y%m%d_%H%M%S"), "request": o["request"], "sep_m": o["sep"]}
+        try:
+            requests.get(f"{gm.OLLAMA}/api/version", timeout=3)
+        except requests.RequestException:
+            return self._stop("error", "Ollama is not running. Start it with:  ollama serve")
+        try:
+            schema = load_schema(self.world)
+            args = Namespace(prompt=gm.default_prompt(self.world), model=gm.DEFAULT_MODEL, no_format=False, think=False,
+                             temperature=0.0, seed=42, ctx=4096, correct=o["rounds"], feedback="all", tag="panel",
+                             allocator=o["allocator"] and self.world.get("version") == 3)
+            t = time.time()
+            result, mission = gm.run_one(o["request"], args, self.world, schema)
+            gm.log_row(result)
+            self.stamp, self.mission = result["time"], mission
+            self.result = {k: result[k] for k in ("outcome", "rounds_used", "errors_per_round", "wall_s", "allocator", "file")}
+            self.row.update(llm_s=round(time.time() - t, 2), rounds=result["rounds_used"], outcome=result["outcome"],
+                            mission_file=result["file"])
+            if not mission.get("tasks"):
+                self.row["result"] = "refused by validators" if "system" in result["outcome"] else "refused by model"
+                rp.finish(self.row, t_all, 1, mission.get("reasoning", ""))
+                return self._stop("refused", ("The system refused: no valid mission after the correction rounds."
+                                              if "system" in result["outcome"] else "The model refused the request.")
+                                  + " " + mission.get("reasoning", ""))
+
+            self.stage, self.message = "compile", "The 4D compiler is planning the flight ..."
+            planner = o["planner"]
+            out = PIPE / "plan4d_out" / self.row["time"]
+            out.mkdir(parents=True, exist_ok=True)
+            t = time.time()
+            try:
+                plan = planner4d.compile4d(mission, self.world, planner, o["sep"], workdir=out / "work")
+            except Exception as e:                       # fail closed, as in run_pipeline.py
+                plan = {"status": "REFUSED", "reason": f"compiler error: {e}", "history": []}
+            self.plan, self.plan_file = plan, out / "trajectories.json"
+            self.plan_file.write_text(json.dumps(plan, indent=2))
+            self.row["compiler_s"] = round(time.time() - t, 2)
+            if plan["status"] != "OK":
+                self.row["result"] = "refused by compiler"
+                rp.finish(self.row, t_all, 1, plan.get("reason", ""))
+                return self._stop("refused", "The compiler refused (fail closed): " + plan.get("reason", ""))
+            try:
+                planner4d.plot(plan, out / "trajectories.png", self.world)
+            except Exception:                            # the figure is only a convenience
+                pass
+            self.row.update(repairs=plan["repairs"], planned_min_m=plan["min_distance_m"],
+                            mission_end_s=max(w[-1]["t"] for w in plan["trajectories"].values()),
+                            latency_to_flight_s=round(time.time() - t_all, 2), result="planned (not flown)")
+            rp.finish(self.row, t_all, 0)
+            sep = (f"closest {plan['min_distance_m']} m (required {o['sep']} m), {plan['repairs']} repairs"
+                   if plan["min_distance_m"] is not None else "one drone, so no separation to check")
+            self._stop("planned", f"Plan ready: {sep}. Preview it on the map or fly it.")
+        except Exception as e:
+            self._stop("error", f"{type(e).__name__}: {e}")
+
+    def _stop(self, stage, message):
+        self.stage, self.message = stage, message
+
+    # ---- stage 4: flight
+    def fly(self):
+        cmd = [sys.executable, "-u", str(COMP / "fly_4d.py"), str(self.plan_file), "--logs", str(PIPE / "logs")]
+        self.fly_lines, self.fly_result = [f"$ python3 fly_4d.py {self.plan_file.relative_to(PIPE)}"], {}
+        self.stage, self.message = "flying", "Flying in Webots ..."
+        self.fly_proc = subprocess.Popen(cmd, cwd=COMP, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+        threading.Thread(target=self._read_flight, daemon=True).start()
+
+    def _read_flight(self):
+        for line in self.fly_proc.stdout:
+            line = line.rstrip()
+            self.fly_lines.append(line)
+            s = line.strip()
+            for key, prefix in (("result", "Result:"), ("distance", "smallest REAL distance"), ("tracking", "tracking error"),
+                                ("camera", "camera positions reached"), ("time", "real time used")):
+                if s.startswith(prefix):
+                    self.fly_result[key] = s
+        code = self.fly_proc.wait()
+        ok = code == 0
+        self.stage = "flown" if ok else "flight_failed"
+        self.message = (self.fly_result.get("result", "Flight finished.") if ok else
+                        "The flight stopped: " + (self.fly_lines[-1] if self.fly_lines else f"exit code {code}"))
+
+    def abort(self):
+        if self.fly_proc and self.fly_proc.poll() is None:
+            self.fly_proc.kill()                         # its flight threads would keep sending commands after Ctrl+C
+            self.fly_lines.append("stopped from the panel")
+            return True, ("Flight stopped: no more commands are sent. Drones may still be in the air - "
+                          "restart the simulator before the next flight.")
+        return False, "No flight is running."
+
+
+# ------------------------------------------------------------------------------------------------ HTTP
+class Panel:
+    def __init__(self, args):
+        self.sim, self.args = Simulator(args.sim), args
+        self.job, self.n, self.ollama, self.ollama_t = None, 0, False, 0
+
+    def ollama_ok(self):
+        if time.time() - self.ollama_t > 5:
+            try:
+                self.ollama = requests.get(f"{gm.OLLAMA}/api/version", timeout=1).ok
+            except requests.RequestException:
+                self.ollama = False
+            self.ollama_t = time.time()
+        return self.ollama
+
+    def state(self):
+        return {"sim": self.sim.state(), "ollama": self.ollama_ok(), "model": gm.DEFAULT_MODEL,
+                "planner": str(Path(self.args.planner).expanduser()), "planner_found": Path(self.args.planner).expanduser().exists(),
+                "job": self.job.public() if self.job else None}
+
+    def world(self, name):
+        return json.loads(WORLDS[name].read_text())
+
+    def plan(self, body):
+        if self.job and self.job.stage in ("llm", "compile", "flying"):
+            return False, "A request is still being processed."
+        w = body.get("world", "v1")
+        req = (body.get("request") or "").strip()
+        if w not in WORLDS or not req:
+            return False, "Choose a world and type a request."
+        planner = str(Path(self.args.planner).expanduser()) if body.get("planner") == "4d" else "straight"
+        if planner != "straight" and not Path(planner).exists():
+            return False, f"4DPlanning not found at {planner}. Choose 'straight lines' or start the panel with --planner."
+        opts = {"request": req, "world": w, "rounds": max(0, min(3, int(body.get("rounds", 3)))),
+                "allocator": bool(body.get("allocator")), "sep": float(body.get("sep", 0.4)), "planner": planner}
+        self.n += 1
+        self.job = Job(self.n, opts, WORLDS[w])
+        threading.Thread(target=self.job.run, daemon=True).start()
+        return True, "started"
+
+    def fly(self):
+        j, s = self.job, self.sim.state()
+        if not j or j.stage not in ("planned", "flown", "flight_failed"):
+            return False, "Plan a mission first."
+        if not s["ready"]:
+            return False, "The simulator is not READY (all eight drones must answer)."
+        if s["scene"] != j.opts["world"]:
+            return False, (f"The simulator shows {WORLD_NAMES.get(s['scene'], s['scene'])}, but the plan is for "
+                           f"{WORLD_NAMES[j.opts['world']]}. Restart the simulator with that world.")
+        j.fly()
+        return True, "flying"
+
+
+def make_handler(panel):
+    page = Path(__file__).with_name("panel.html")
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def send(self, obj, code=200, ctype="application/json"):
+            body = obj if isinstance(obj, bytes) else json.dumps(obj).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            path = self.path.split("?")[0]
+            if path in ("/", "/index.html"):
+                return self.send(page.read_bytes(), ctype="text/html; charset=utf-8")
+            if path == "/api/state":
+                return self.send(panel.state())
+            if path.startswith("/api/world/") and path.rsplit("/", 1)[1] in WORLDS:
+                return self.send(panel.world(path.rsplit("/", 1)[1]))
+            if path == "/api/plan.png" and panel.job and panel.job.plan_file:
+                png = panel.job.plan_file.with_name("trajectories.png")
+                if png.exists():
+                    return self.send(png.read_bytes(), ctype="image/png")
+            self.send({"error": "not found"}, 404)
+
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(n) or b"{}")
+            routes = {"/api/sim/start": lambda: panel.sim.start(body.get("world", "v1"), bool(body.get("headless")),
+                                                                bool(body.get("force"))),
+                      "/api/sim/stop": panel.sim.stop,
+                      "/api/plan": lambda: panel.plan(body),
+                      "/api/fly": panel.fly,
+                      "/api/abort": lambda: panel.job.abort() if panel.job else (False, "No flight is running.")}
+            if self.path not in routes:
+                return self.send({"error": "not found"}, 404)
+            try:
+                ok, msg = routes[self.path]()
+            except Exception as e:
+                ok, msg = False, f"{type(e).__name__}: {e}"
+            self.send({"ok": ok, "message": msg}, 200 if ok else 409)
+
+    return H
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Local control panel: simulator, missions, live map.")
+    ap.add_argument("--sim", default=str(Path.home() / "FEDT-Bigrid-UAS" / "cps.asset.crazyflie"))
+    ap.add_argument("--planner", default=str(Path.home() / "4DPlanning" / "preflight_plan"))
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--no-browser", action="store_true")
+    args = ap.parse_args()
+    panel = Panel(args)
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(panel))
+    url = f"http://127.0.0.1:{args.port}"
+    print(f"Control panel: {url}   (Ctrl+C to quit; a simulator started from the panel keeps running)")
+    if not args.no_browser:
+        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\npanel closed")
+
+
+if __name__ == "__main__":
+    main()
