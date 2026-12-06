@@ -309,7 +309,7 @@ function renderSim(sim){
     const d = sim.drones[u] || {};
     const pos = d.x == null ? "–" : `${d.x.toFixed(2)}, ${d.y.toFixed(2)}, ${d.z.toFixed(2)}`;
     return `<div class="dr"><div class="id"><span class="dot ${d.ok ? "ok" : d.phase ? "warn" : ""}"></span>${u}</div>
-      <div class="ph">${esc(d.phase || "no answer")}</div><div class="small">${pos}</div></div>`;
+      <div class="ph">${esc(d.phase || "no answer")}${d.stale ? " (slow)" : ""}</div><div class="small">${pos}</div></div>`;
   }).join("");
 }
 

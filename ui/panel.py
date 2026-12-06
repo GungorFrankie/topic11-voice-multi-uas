@@ -50,6 +50,7 @@ SCENE = Path("simulation/ds-crazyflies-ext")
 DRONES = [f"cf{i}" for i in range(231, 239)]
 HOST, FIRST_PORT = "http://127.0.0.1", 5000
 SUDO_CLEAN = "cd {sim} && sudo rm -rf .runtime && mkdir .runtime"
+LOG = ROOT / "ui" / "logs" / "simulator.log"         # output of a simulator started from the panel
 
 
 def now():
@@ -91,7 +92,9 @@ class Simulator:
     def _status(self, uas):
         url = f"{HOST}:{FIRST_PORT + int(uas[2:]) - 231}/status"
         try:
-            s = requests.get(url, timeout=0.4).json()
+            # 3 s: during a flight the control services can answer slowly; a short timeout made the panel show
+            # "no answer" although the drones were still flying (6 Dec 2026)
+            s = requests.get(url, timeout=3).json()
             p = (s.get("telemetry") or {}).get("position") or [None] * 3
             return {"ok": bool(s.get("connected")) and not s.get("error"), "phase": s.get("phase"), "error": s.get("error"),
                     "x": p[0], "y": p[1], "z": p[2], "t": s.get("sim_time")}
@@ -99,11 +102,18 @@ class Simulator:
             return {"ok": False, "phase": None}
 
     def _poll(self):
+        misses = {u: 0 for u in DRONES}
         while True:
             res = dict(zip(DRONES, self.pool.map(self._status, DRONES)))
             with self.lock:
+                for u, d in res.items():
+                    if d.get("phase") is None and self.drones.get(u, {}).get("phase") is not None and misses[u] < 3:
+                        misses[u] += 1                   # keep the last known state through short gaps
+                        res[u] = dict(self.drones[u], stale=True)
+                    elif d.get("phase") is not None:
+                        misses[u] = 0
                 self.drones = res
-            time.sleep(0.4)
+            time.sleep(1.0)                              # once a second: light load next to the flight script
 
     def answering(self):
         return any(d.get("phase") is not None for d in self.drones.values())
@@ -115,8 +125,21 @@ class Simulator:
     def say(self, line):
         self.log.append(f"{now()}  {line.rstrip()}")
 
+    def _lines(self, proc):
+        """Follow the launcher's log file while it runs."""
+        with open(LOG, errors="replace") as f:
+            while True:
+                line = f.readline()
+                if line:
+                    yield line
+                elif proc.poll() is not None:
+                    yield from f.readlines()
+                    return
+                else:
+                    time.sleep(0.3)
+
     def _read(self, proc):
-        for line in proc.stdout:
+        for line in self._lines(proc):
             self.say(line)
             low = line.lower()
             if "password" in low or "terminal is required" in low:
@@ -174,8 +197,12 @@ class Simulator:
                            "terminal, then press Start again:\n  " + SUDO_CLEAN.format(sim=self.dir))
         cmd = ["bash", "controller/cf.PyControl/bin/start_dssim_docker.sh", "webots"] + (["--headless"] if headless else [])
         self.say("$ " + " ".join(cmd))
-        self.proc = subprocess.Popen(cmd, cwd=self.dir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                     stdin=subprocess.DEVNULL, start_new_session=True, bufsize=1)
+        # output to a file, not a pipe: with a pipe, closing the panel would break the simulator's output
+        LOG.parent.mkdir(exist_ok=True)
+        out = open(LOG, "w")
+        self.proc = subprocess.Popen(cmd, cwd=self.dir, stdout=out, stderr=subprocess.STDOUT, text=True,
+                                     stdin=subprocess.DEVNULL, start_new_session=True)
+        out.close()
         self.busy = "starting"
         threading.Thread(target=self._read, args=(self.proc,), daemon=True).start()
         return True, "Starting; wait for READY (about 1 minute)."

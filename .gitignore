@@ -21,3 +21,4 @@ task5_compiler/work/
 .DS_Store
 Thumbs.db
 ~$*.pptx
+ui/logs/
