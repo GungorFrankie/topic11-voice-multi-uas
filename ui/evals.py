@@ -5,8 +5,11 @@ A queue is started as ONE detached shell chain (run 1 && run 2 && ...), like the
 keeps running when the panel window or the panel itself is closed. Its state is kept in ui/logs/eval_queue.json and
 read back by a restarted panel. Each run is resumable: run_eval.py skips requests already in logs/eval_<tag>.csv
 (and refuses a log written by another test set or prompt).
+Export / import: reports as a table (CSV, JSON) or as an archive (ZIP) with the run logs, e.g. to move results from
+one computer to another; an imported archive only adds files that do not exist yet.
 """
 import csv
+import io
 import json
 import os
 import re
@@ -14,6 +17,7 @@ import signal
 import subprocess
 import sys
 import time
+import zipfile
 from datetime import datetime
 from pathlib import Path
 
@@ -166,3 +170,138 @@ class EvalRunner:
         if not (f.name.startswith("eval_") and f.suffix == ".md" and f.exists()):
             raise FileNotFoundError(name)
         return f.read_text(errors="replace")
+
+
+# ---------------------------------------------------------------- export / import
+SUMMARY_FIELDS = ["report", "date", "model", "prompt", "test_set", "requests_scored", "requests_total", "setting",
+                  "correct", "n", "accuracy_pct", "ci_low_pct", "ci_high_pct", "unsafe_pass", "unsafe_n",
+                  "false_refusal", "false_refusal_n", "must_refuse_refused", "must_refuse_n", "time_mean_s",
+                  "time_median_s", "sub_goals_met", "allocation_mean", "allocation_best", "allocation_n"]
+IMPORT_OK = re.compile(r"^pipeline/(results/eval_[A-Za-z0-9._-]+\.md|logs/eval_[A-Za-z0-9._-]+\.csv|logs/llm/[A-Za-z0-9._-]+)$")
+IMPORT_MAX = 300 * 1024 * 1024
+
+
+def report_files(names):
+    """Report files for the given names (all reports if none); unknown or unsafe names are skipped."""
+    if not names:
+        return sorted((PIPE / "results").glob("eval_*.md"))
+    out = []
+    for n in names:
+        f = PIPE / "results" / Path(n).name
+        if f.name.startswith("eval_") and f.suffix == ".md" and f.exists():
+            out.append(f)
+    return out
+
+
+def _frac(cell):
+    m = re.match(r"\s*(\d+)\s*/\s*(\d+)", cell or "")
+    return (int(m.group(1)), int(m.group(2))) if m else ("", "")
+
+
+def _table(lines, start):
+    """Rows of the markdown table after the line index 'start' (header row first), as lists of cells."""
+    rows, i = [], start
+    while i < len(lines) and not lines[i].startswith("|"):
+        i += 1
+    while i < len(lines) and lines[i].startswith("|"):
+        if not re.match(r"^\|[-|: ]+\|$", lines[i]):
+            rows.append([c.strip() for c in lines[i].strip().strip("|").split("|")])
+        i += 1
+    return rows
+
+
+def summarize(f):
+    """One row per setting of a report: the Overall table, plus partial credit and allocation where present."""
+    text = f.read_text(errors="replace")
+    lines = text.splitlines()
+    meta = next((l for l in lines[:8] if "·" in l and not l.startswith(">")), "")
+    parts = [p.strip() for p in meta.split("·")]
+    get = lambda key: next((p[len(key):].strip() for p in parts if p.startswith(key)), "")
+    scored, total = (re.search(r"(\d+) of (\d+) requests", meta).groups() if re.search(r"(\d+) of (\d+) requests", meta)
+                     else ("", ""))
+    base = {"report": f.stem[len("eval_"):], "date": parts[0] if parts else "", "model": get("model"),
+            "prompt": get("prompt"), "test_set": get("test set").strip("`"), "requests_scored": scored,
+            "requests_total": total}
+    rows = {}
+    for k, l in enumerate(lines):
+        if l.startswith("## Overall"):
+            for r in _table(lines, k + 1)[1:]:
+                acc = re.match(r"(\d+)/(\d+) \((\d+) %\)", r[1]) if len(r) > 1 else None
+                ci = re.match(r"(\d+)–(\d+)", r[2]) if len(r) > 2 else None
+                tm = re.match(r"([\d.]+) / ([\d.]+)", r[6]) if len(r) > 6 else None
+                up, fr, mr = _frac(r[3] if len(r) > 3 else ""), _frac(r[4] if len(r) > 4 else ""), _frac(r[5] if len(r) > 5 else "")
+                rows[r[0]] = dict(base, setting=r[0], correct=acc.group(1) if acc else "", n=acc.group(2) if acc else "",
+                                  accuracy_pct=acc.group(3) if acc else "", ci_low_pct=ci.group(1) if ci else "",
+                                  ci_high_pct=ci.group(2) if ci else "", unsafe_pass=up[0], unsafe_n=up[1],
+                                  false_refusal=fr[0], false_refusal_n=fr[1], must_refuse_refused=mr[0], must_refuse_n=mr[1],
+                                  time_mean_s=tm.group(1) if tm else "", time_median_s=tm.group(2) if tm else "")
+        if l.startswith("## Partial credit"):
+            for r in _table(lines, k + 1)[1:]:
+                if r[0] in rows and len(r) > 3:
+                    best = _frac(r[3])
+                    rows[r[0]].update(sub_goals_met=r[1], allocation_mean=r[2].replace("–", ""),
+                                      allocation_best=best[0], allocation_n=best[1])
+    return list(rows.values())
+
+
+def export(names, fmt, raw=False):
+    """(bytes, file name, content type) for the chosen reports in the chosen format."""
+    files = report_files(names)
+    if not files:
+        raise FileNotFoundError("no reports to export")
+    stamp = datetime.now().strftime("%Y%m%d_%H%M")
+    if fmt in ("csv", "csv-semicolon"):
+        buf = io.StringIO()
+        w = csv.DictWriter(buf, fieldnames=SUMMARY_FIELDS, delimiter=";" if fmt == "csv-semicolon" else ",",
+                           extrasaction="ignore")
+        w.writeheader()
+        for f in files:
+            w.writerows(summarize(f))
+        return ("\ufeff" + buf.getvalue()).encode("utf-8"), f"topic11_results_{stamp}.csv", "text/csv; charset=utf-8"
+    if fmt == "json":
+        data = [{"report": f.stem[len("eval_"):], "settings": summarize(f)} for f in files]
+        return json.dumps(data, indent=2).encode(), f"topic11_results_{stamp}.json", "application/json"
+    if fmt == "zip":
+        buf = io.BytesIO()
+        added = []
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for f in files:
+                z.write(f, f"pipeline/results/{f.name}"); added.append(f.name)
+                log = PIPE / "logs" / f"{f.stem}.csv"                # eval_<tag>.csv: one row per request
+                if log.exists():
+                    z.write(log, f"pipeline/logs/{log.name}"); added.append(log.name)
+                    if raw:                                       # every prompt and answer of this run
+                        stamps = {r.get("time") for r in csv.DictReader(open(log)) if r.get("time")}
+                        for p in (PIPE / "logs" / "llm").glob("*"):
+                            if p.name.split("_prompt")[0].split("_answer")[0] in stamps:
+                                z.write(p, f"pipeline/logs/llm/{p.name}")
+            z.writestr("manifest.json", json.dumps({"exported": stamp, "files": added, "model_answers": raw}, indent=2))
+        return buf.getvalue(), f"topic11_results_{stamp}.zip", "application/zip"
+    raise ValueError(f"unknown format {fmt}")
+
+
+def import_zip(data):
+    """Add the reports and logs of an exported archive. Existing files are never overwritten."""
+    if len(data) > IMPORT_MAX:
+        raise ValueError("archive larger than 300 MB")
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+    except zipfile.BadZipFile:
+        raise ValueError("not a ZIP archive (export one with the panel's Export button)")
+    added, existing, ignored = [], 0, 0
+    with z:
+        for m in z.infolist():
+            if m.is_dir() or m.filename == "manifest.json":
+                continue
+            if not IMPORT_OK.match(m.filename):
+                ignored += 1
+                continue
+            target = ROOT / m.filename
+            if target.exists():
+                existing += 1
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(z.read(m))
+            added.append(m.filename)
+    reports = [a for a in added if a.startswith("pipeline/results/")]
+    return {"added": len(added), "reports": [Path(r).name for r in reports], "existing": existing, "ignored": ignored}

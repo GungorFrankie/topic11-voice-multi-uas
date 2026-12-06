@@ -95,6 +95,17 @@ Everything is logged as on the command line: `pipeline/logs/llm_runs.csv`, `pipe
   skips requests already in `pipeline/logs/eval_<tag>.csv` and refuses a log written by another test set or prompt).
 - **Reports:** every `pipeline/results/eval_*.md`; click one to read it, tick two to compare their tables side by side
   (e.g. the first World 2 run against the re-run, or with and without the allocator).
+- **Print / save as PDF** prints the report (or comparison) on screen, without the rest of the panel.
+- **Export** the ticked reports (none ticked = all), downloaded to your Downloads folder:
+
+  | Format | Contains | For |
+  |---|---|---|
+  | Archive .zip | reports + `pipeline/logs/eval_<tag>.csv` (one row per request) | moving results to another computer |
+  | Archive .zip, also every prompt and answer | the same + the runs' files in `pipeline/logs/llm/` | checking single answers later |
+  | Table .csv (`;` for Excel in German, or `,`) / .json | one row per report and setting: correct, n, %, 95 % CI, unsafe passes, false refusals, time, sub-goals, allocation | spreadsheets, plots |
+
+- **Import** an exported .zip on the other computer: its reports and logs are added; files that already exist are kept,
+  and anything other than reports and logs in the archive is ignored.
 
 Planned for January (Task 6): a microphone button in the Mission tab (recorded in the browser, transcribed with
 Whisper on the processor) and a Speech tab that records spoken test requests for the spoken-vs-typed evaluation.

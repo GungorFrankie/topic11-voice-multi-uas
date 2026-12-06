@@ -6,6 +6,9 @@
   --return-home`, `planner4d.py --return-home`) plans a second flight from where the drones land back to their start
   positions, checked like the mission; *Start: where the drones are now* (`--from-sim`) plans from the positions the
   simulator reports and leaves out drones that are still in the air. `fly_4d.py` flies several plans in a row.
+- **Export / import in the Evaluation tab:** reports as a table (CSV, JSON) or as a ZIP archive with the run logs
+  (optionally every prompt and answer); an exported archive can be imported on another computer. Print / save as PDF
+  for the report on screen.
 
 ## Version 1.0 (6 December 2026)
 

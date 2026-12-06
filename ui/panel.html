@@ -100,6 +100,8 @@ main.wide{grid-template-columns:1fr} main.wide .mapcard{display:none}
 .md th{background:var(--soft)} .md blockquote{margin:6px 0;padding:6px 10px;background:var(--warnbg);border-radius:6px}
 .md code{font:12px var(--mono);background:var(--soft);padding:0 4px;border-radius:4px}
 .cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media print{body.print-view *{visibility:hidden}body.print-view #e-view,body.print-view #e-view *{visibility:visible}
+  body.print-view #e-view{position:absolute;left:0;top:0;width:100%}}
 </style>
 </head>
 <body>
@@ -241,9 +243,26 @@ main.wide{grid-template-columns:1fr} main.wide .mapcard{display:none}
     <pre class="log hidden" id="e-log"></pre>
 
     <h2>3 · Reports</h2>
-    <div class="small muted" style="margin-bottom:6px">Click one report to read it; tick two to compare their tables side by side.</div>
+    <div class="small muted" style="margin-bottom:6px">Click one report to read it; tick two to compare their tables side by side;
+      tick any number to export them (none ticked = all).</div>
     <div class="reps" id="e-reps"></div>
-    <div class="row" style="margin-top:8px"><button class="btn" id="b-ecmp" disabled>Compare the two ticked reports</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="b-ecmp" disabled>Compare the two ticked reports</button>
+      <button class="btn" id="b-eprint">Print / save as PDF</button></div>
+    <div class="row" style="margin-top:8px;align-items:center;gap:8px">
+      <label class="opt">Export
+        <select id="e-fmt">
+          <option value="zip">Archive .zip: reports + run logs (to another computer)</option>
+          <option value="zip-raw">Archive .zip: also every prompt and answer</option>
+          <option value="csv-semicolon">Table .csv for Excel (;)</option>
+          <option value="csv">Table .csv (,)</option>
+          <option value="json">Table .json</option>
+        </select></label>
+      <button class="btn" id="b-eexp">Export</button>
+      <span class="muted small">Import an exported .zip:</span>
+      <input type="file" id="e-imp" accept=".zip">
+      <button class="btn" id="b-eimp" disabled>Import</button>
+    </div>
+    <div id="e-xmsg" class="small" style="margin-top:6px"></div>
     <div id="e-view" class="md" style="margin-top:12px"></div>
   </div>
 </section>
@@ -619,11 +638,28 @@ async function loadReports(){
     $("#e-view").innerHTML = md(await (await fetch("/api/evals/report?name=" + encodeURIComponent(d.dataset.n))).text());
   });
   $("#e-reps").querySelectorAll("input[data-c]").forEach(c => c.onchange = () => {
-    eTicked = [...document.querySelectorAll("input[data-c]:checked")].map(x => x.dataset.c).slice(-2);
-    document.querySelectorAll("input[data-c]").forEach(x => x.checked = eTicked.includes(x.dataset.c));
+    eTicked = [...document.querySelectorAll("input[data-c]:checked")].map(x => x.dataset.c);
     $("#b-ecmp").disabled = eTicked.length !== 2;
+    $("#b-eexp").textContent = eTicked.length ? `Export ${eTicked.length} ticked` : "Export all";
   });
 }
+$("#b-eexp").onclick = () => {
+  const f = $("#e-fmt").value, fmt = f === "zip-raw" ? "zip" : f;
+  location.href = `/api/evals/export?format=${fmt}&raw=${f === "zip-raw" ? 1 : 0}&names=` + encodeURIComponent(eTicked.join(","));
+  setMsg($("#e-xmsg"), "Export started: the file goes to your Downloads folder.", "info");
+};
+$("#e-imp").onchange = () => $("#b-eimp").disabled = !$("#e-imp").files.length;
+$("#b-eimp").onclick = async () => {
+  const file = $("#e-imp").files[0]; if (!file) return;
+  setMsg($("#e-xmsg"), "Importing " + file.name + " ...", "info");
+  const r = await (await fetch("/api/evals/import", {method: "POST", headers: {"Content-Type": "application/zip"}, body: file})).json();
+  setMsg($("#e-xmsg"), r.message, r.ok ? "ok" : "bad");
+  if (r.ok) { $("#e-imp").value = ""; $("#b-eimp").disabled = true; loadReports(); }
+};
+$("#b-eprint").onclick = () => {
+  if (!$("#e-view").innerHTML.trim()) { setMsg($("#e-xmsg"), "Open a report (or compare two) first, then print it.", "bad"); return; }
+  document.body.classList.add("print-view"); window.print(); document.body.classList.remove("print-view");
+};
 $("#b-ecmp").onclick = async () => {
   const texts = await Promise.all(eTicked.map(n => fetch("/api/evals/report?name=" + encodeURIComponent(n)).then(r => r.text())));
   const keep = t => t.split(/\n(?=## )/).filter((sec, i) => i === 0 || /^## (Overall|Partial credit|Accuracy per category)/.test(sec)).join("\n");

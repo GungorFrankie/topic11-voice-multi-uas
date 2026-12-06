@@ -45,7 +45,8 @@ from check_missions import load_schema              # noqa: E402
 from validators import validate                     # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from evals import EvalRunner                         # noqa: E402  (Evaluation tab)
+from evals import EvalRunner                       # noqa: E402  (Evaluation tab)
+import evals as evals_mod                         # noqa: E402  (export / import)
 
 WORLDS = {"v1": PIPE / "world.json", "v2": PIPE / "world_v2.json"}
 WORLD_NAMES = {"v1": "World 1 (default scene)", "v2": "World 2 (campus scene)"}
@@ -484,10 +485,12 @@ def make_handler(panel):
         def log_message(self, *a):
             pass
 
-        def send(self, obj, code=200, ctype="application/json"):
+        def send(self, obj, code=200, ctype="application/json", filename=None):
             body = obj if isinstance(obj, bytes) else json.dumps(obj).encode()
             self.send_response(code)
             self.send_header("Content-Type", ctype)
+            if filename:                                 # a download (export)
+                self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
@@ -512,6 +515,15 @@ def make_handler(panel):
                     return self.send(panel.evals.report(name).encode(), ctype="text/plain; charset=utf-8")
                 except FileNotFoundError:
                     return self.send({"error": "no such report"}, 404)
+            if path == "/api/evals/export":
+                from urllib.parse import parse_qs, urlparse
+                q = parse_qs(urlparse(self.path).query)
+                names = [n for n in q.get("names", [""])[0].split(",") if n]
+                try:
+                    data, fname, ctype = evals_mod.export(names, q.get("format", ["zip"])[0], q.get("raw", ["0"])[0] == "1")
+                except (FileNotFoundError, ValueError) as e:
+                    return self.send({"error": str(e)}, 400)
+                return self.send(data, ctype=ctype, filename=fname)
             if path == "/api/plan.png" and panel.job and panel.job.plan_file:
                 png = panel.job.plan_file.with_name("trajectories.png")
                 if png.exists():
@@ -520,6 +532,16 @@ def make_handler(panel):
 
         def do_POST(self):
             n = int(self.headers.get("Content-Length") or 0)
+            if self.path == "/api/evals/import":         # body = the ZIP archive itself
+                if n > evals_mod.IMPORT_MAX:
+                    return self.send({"ok": False, "message": "archive larger than 300 MB"})
+                try:
+                    r = evals_mod.import_zip(self.rfile.read(n))
+                except ValueError as e:
+                    return self.send({"ok": False, "message": str(e)})
+                return self.send({"ok": True, "message": f"Imported {len(r['reports'])} report(s), {r['added']} file(s) in all"
+                                  + (f"; {r['existing']} already here (kept)" if r["existing"] else "")
+                                  + (f"; {r['ignored']} other file(s) ignored" if r["ignored"] else "") + ".", **r})
             body = json.loads(self.rfile.read(n) or b"{}")
             routes = {"/api/sim/start": lambda: panel.sim.start(body.get("world", "v1"), bool(body.get("headless")),
                                                                 bool(body.get("force"))),
