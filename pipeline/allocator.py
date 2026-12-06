@@ -77,6 +77,8 @@ def allocate(mission, world, request=""):
     """Return (mission with drones chosen by code, short note). The input mission is not changed."""
     if world.get("version") != 2 or not mission or not mission.get("tasks"):
         return mission, "nothing to allocate"
+    if not isinstance(mission["tasks"], list) or not all(isinstance(t, dict) for t in mission["tasks"]):
+        return mission, "malformed task list; left to the validators"
     groups = chains(mission)
     if not all(complete(c) for c in groups.values()):
         return mission, "incomplete chain; drones kept so the validators report the model's mistake"

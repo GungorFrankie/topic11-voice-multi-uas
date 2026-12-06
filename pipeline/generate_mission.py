@@ -309,13 +309,17 @@ def extract_json(text):
     start, end = text.find("{"), text.rfind("}")
     if start < 0 or end <= start:
         raise ValueError("no JSON object in the answer")
-    return json.loads(text[start:end + 1])
+    obj = json.loads(text[start:end + 1])
+    if not isinstance(obj, dict):
+        raise ValueError("the answer is not a JSON object")
+    return obj
 
 
 # ----------------------------------------------------------------------------- one request (+ Task 4 correction loop)
 def run_one(request, args, world, schema):
     from validators import validate, feedback_text
-    messages = build_messages(request, world, args.prompt)
+    base = build_messages(request, world, args.prompt)          # system + user: state, examples, request
+    messages = base
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:-3]
     llm_dir = HERE / "logs" / "llm"
     llm_dir.mkdir(parents=True, exist_ok=True)
@@ -329,6 +333,9 @@ def run_one(request, args, world, schema):
         for k in total:
             total[k] += timing.get(k, 0)
         walls.append(timing["wall_s"])
+        if timing.get("prompt_tokens", 0) + timing.get("answer_tokens", 0) >= args.ctx:
+            print(f"  WARNING round {rnd}: {timing['prompt_tokens']} prompt + {timing['answer_tokens']} answer tokens "
+                  f"reach the context of {args.ctx}; Ollama may have cut the request. Use a larger --ctx.")
         (llm_dir / f"{stamp}_answer{rnd}.txt").write_text(answer + ("\n\n----- thinking -----\n" + thinking if thinking else ""))
         try:
             mission = extract_json(answer)
@@ -349,8 +356,11 @@ def run_one(request, args, world, schema):
             break
         if rnd < args.correct:                                # send the errors back and ask again
             fb = errors[:1] if args.feedback == "first" else errors
-            messages = messages + [{"role": "assistant", "content": answer},
-                                   {"role": "user", "content": feedback_text(fb)}]
+            # only the LATEST answer and its errors (6 Dec 2026): with the whole history, long world v2 missions
+            # could exceed the 4096-token context in rounds 2-3, and Ollama then drops the OLDEST message first -
+            # the one with the fleet state and the request
+            messages = base + [{"role": "assistant", "content": answer},
+                               {"role": "user", "content": feedback_text(fb)}]
             print(f"  round {rnd}: {len(errors)} error(s) -> feedback: " + "; ".join(e["message"][:70] for e in fb[:3]))
 
     refused_by_model = mission is not None and not errors and not mission.get("tasks")
@@ -410,7 +420,7 @@ def main():
     ap.add_argument("--think", choices=["on", "off"], default="off", help="model thinking (default off, faster)")
     ap.add_argument("--temperature", type=float, default=0.0)
     ap.add_argument("--seed", type=int, default=42)
-    ap.add_argument("--ctx", type=int, default=4096, help="context window in tokens; smaller uses less GPU memory (prompt is ~1,250)")
+    ap.add_argument("--ctx", type=int, default=4096, help="context window in tokens; smaller uses less GPU memory (prompt: world v1 ~1,700, world v2 ~2,300)")
     ap.add_argument("--show-prompt", action="store_true")
     ap.add_argument("--allocator", action="store_true", help="world v2: code chooses the drones (RQ3), the LLM the jobs")
     ap.add_argument("--prompt", choices=["v1", "v2", "v3.3"], help="prompt version (v1 = first run on 15 Nov; "

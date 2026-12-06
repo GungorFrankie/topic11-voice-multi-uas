@@ -146,7 +146,12 @@ def score(mission, exp, world):
     if exp["relation"] and len(exp["deliveries"]) == 2 and not problems:
         (p_a, _), (p_b, _) = exp["deliveries"]
         drone_b = next(t["uas"] for t in tasks if t.get("parcel") == p_b)
-        waits = precedes(mission, dropoff_task[p_a], first_task[drone_b]) if drone_b in first_task else False
+        drone_a = next(t["uas"] for t in tasks if t.get("parcel") == p_a)
+        # different drones: B's drone may only take off after A's drop-off; the SAME drone doing both: B's pickup
+        # must come after A's drop-off (as in score_v2; before 6 Dec 2026 a one-drone "then" was scored wrong)
+        b_start = first_task.get(drone_b) if drone_b != drone_a or exp["relation"] != "then" else \
+            next(t["id"] for t in tasks if t.get("action") == "pickup" and t.get("parcel") == p_b)
+        waits = precedes(mission, dropoff_task[p_a], b_start) if b_start else False
         if exp["relation"] == "then" and not waits:
             problems.append(f"order: {p_b} does not wait for the drop-off of {p_a} (missing 'after')")
         if exp["relation"] == "&" and waits:

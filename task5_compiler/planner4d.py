@@ -513,8 +513,14 @@ def main():
     world = json.loads(Path(args.world).read_text())
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
     print(f"Mission {mission.get('mission_id')}: {len(mission.get('tasks', []))} tasks, planner = {args.planner}")
-    res = compile4d(mission, world, args.planner, args.sep, args.res, args.max_repairs,
-                    workdir=out / "work")
+    if not mission.get("tasks"):
+        print("NOTHING TO COMPILE: the mission is a refusal (empty task list).")
+        return 1
+    try:
+        res = compile4d(mission, world, args.planner, args.sep, args.res, args.max_repairs,
+                        workdir=out / "work")
+    except (ValueError, RuntimeError) as e:      # e.g. no goto legs, point outside the hall, 4DPlanning failed
+        res = {"status": "REFUSED", "reason": f"compiler error: {e}", "min_sep_m": args.sep, "history": []}
     for h in res["history"]:
         print(f"  iteration {h['iteration']}: {h['conflict_steps']} conflict steps, "
               f"{h.get('airspace_steps', 0)} steps in closed airspace, closest {h['min_distance_m']} m")

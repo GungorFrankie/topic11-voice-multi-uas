@@ -203,6 +203,11 @@ affected only for first answers with incomplete chains (they are refused either 
 **Prompt wording:** in eval-v3.2 the model sometimes ended an inspection drone without `land` and kept doing so in
 every correction round. The return rule therefore says explicitly that every drone still ends with its own `land`.
 
+**Review before the mid-term (6 Dec 2026):** correction rounds now send the prompt, the latest answer and its errors
+only (the whole history could exceed the 4096-token context in world v2, and Ollama then drops the message with the
+request first); A1/A2/E1 hints name only drones that can really fly the tasks; Q1 messages say how to fix the
+structure. These change the correction rounds, so v3.3 results are compared with eval-v3.2 with this in mind.
+
 **Additional hypothesis (written before the runs):** 7. With the way back counted, the gap between the model's drone
 choice and the best assignment is larger than in eval-v2.1, and the allocator closes it.
 

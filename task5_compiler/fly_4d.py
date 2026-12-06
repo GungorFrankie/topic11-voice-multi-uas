@@ -196,10 +196,10 @@ def main():
                 for u, d in drones.items():
                     try:
                         s = d.status()
-                    except requests.RequestException:
-                        continue
-                    x, y, z = s["telemetry"]["position"]
-                    tp = float(s["sim_time"]) - t0
+                        x, y, z = s["telemetry"]["position"]
+                        tp = float(s["sim_time"]) - t0
+                    except (requests.RequestException, ValueError, KeyError, TypeError):
+                        continue                    # one bad reply must not stop the logger (and the statistics)
                     p = planned_position(traj[u], tp)
                     err = math.dist((x, y, z), p) if p else ""
                     if p:

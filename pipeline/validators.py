@@ -51,6 +51,15 @@ def validate(mission, world):
     def able(cap):
         return sorted(u for u in usable if cap in uas[u].get("capabilities", []))
 
+    def suitable(u, exclude=()):
+        """World v2: usable drones that could fly drone u's tasks instead (capability AND battery for their own
+        route); used in the hints of A1, A2 and E1, so a hint never names a drone that would fail the next check."""
+        mine = [x for x in tasks if x.get("uas") == u]
+        needs = {c for x in mine for c in [{"pickup": "carry", "dropoff": "carry", "inspect": "inspect"}.get(x.get("action"))] if c}
+        fits = [d for d in usable if d not in exclude and needs <= set(uas[d].get("capabilities", []))
+                and uas[d]["battery_pct"] - geometry.battery_use(world, *geometry.drone_route(world, d, mine)) >= reserve]
+        return needs, fits
+
     def err(rule, tid, msg):
         errs.append({"rule": rule, "task": tid, "message": (f"Task {tid}: " if tid else "") + msg})
 
@@ -70,15 +79,15 @@ def validate(mission, world):
             seen_uas.append(u)
             # A1 exists, A2 available
             if u not in uas:
-                err("A1", t["id"], f"UAS {u} does not exist. Available: {', '.join(usable)}.")
+                if v2:
+                    needs, fits = suitable(u)
+                    err("A1", t["id"], f"UAS {u} does not exist. Use a UAS that can {' and '.join(sorted(needs)) or 'fly'} "
+                                       f"these tasks: {', '.join(fits) or 'none'}.")
+                else:
+                    err("A1", t["id"], f"UAS {u} does not exist. Available: {', '.join(usable)}.")
             elif uas[u]["status"] != "idle":
                 if v2:      # suggest a drone that can do what this drone was given (carry and/or camera)
-                    needs = {c for x in tasks if x.get("uas") == u
-                             for c in [{"pickup": "carry", "dropoff": "carry", "inspect": "inspect"}.get(x.get("action"))] if c}
-                    mine = [x for x in tasks if x.get("uas") == u]
-                    fits = [d for d in usable if needs <= set(uas[d].get("capabilities", []))
-                            and uas[d]["battery_pct"] - geometry.battery_use(world, *geometry.drone_route(world, d, mine))
-                            >= reserve]                                   # and can fly these tasks
+                    needs, fits = suitable(u)
                     hint = f"Use another UAS that can {' and '.join(sorted(needs)) or 'fly'}: {', '.join(fits) or 'none'}" + \
                            ("" if fits else "; refuse with tasks [] and explain why")
                     err("A2", t["id"], f"UAS {u} is {uas[u]['status']}, not idle. {hint}.")
@@ -136,11 +145,13 @@ def validate(mission, world):
         if ts[0]["action"] != "takeoff":
             err("Q1", ts[0]["id"], f"UAS {u} must start with takeoff, but starts with {ts[0]['action']}.")
         if ts[-1]["action"] != "land":
-            err("Q1", ts[-1]["id"], f"UAS {u} must end with land, but ends with {ts[-1]['action']}.")
+            err("Q1", ts[-1]["id"], f"UAS {u} must end with land, but ends with {ts[-1]['action']}. "
+                                    f"Add a land task for {u} as its last task.")
         for extra in ("takeoff", "land"):
             n = sum(1 for t in ts if t["action"] == extra)
             if n > 1:
-                err("Q1", "", f"UAS {u} has {n} {extra} tasks; it needs exactly one.")
+                err("Q1", "", f"UAS {u} has {n} {extra} tasks; it needs exactly one. One drone can do several jobs "
+                              f"between its one takeoff and its one land; do not land in between.")
         here, carrying = None, None
         if u in uas:
             here_xy = (uas[u]["position"]["x"], uas[u]["position"]["y"])
@@ -178,8 +189,7 @@ def validate(mission, world):
             used = geometry.battery_use(world, dist, hover)
             left = uas[u]["battery_pct"] - used
             if left < reserve:
-                others = [d for d in usable if d != u and uas[d]["battery_pct"] - used >= reserve
-                          and set(uas[u].get("capabilities", [])) <= set(uas[d].get("capabilities", []))]
+                _, others = suitable(u, exclude=(u,))    # each candidate's OWN route from its own start position
                 err("E1", ts[0]["id"], f"UAS {u} would land with about {left:.0f}% battery (start {uas[u]['battery_pct']}%, "
                                        f"this route of {dist:.1f} m uses about {used:.0f}%); the reserve is {reserve}%. "
                                        f"Use a drone with enough battery, e.g. {', '.join(others) or 'none'}; "
