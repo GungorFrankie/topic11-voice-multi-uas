@@ -44,6 +44,9 @@ import run_pipeline as rp                           # noqa: E402  (same latency 
 from check_missions import load_schema              # noqa: E402
 from validators import validate                     # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from evals import EvalRunner                         # noqa: E402  (Evaluation tab)
+
 WORLDS = {"v1": PIPE / "world.json", "v2": PIPE / "world_v2.json"}
 WORLD_NAMES = {"v1": "World 1 (default scene)", "v2": "World v2 (campus scene)"}
 SCENE = Path("simulation/ds-crazyflies-ext")
@@ -383,6 +386,7 @@ class Panel:
     def __init__(self, args):
         self.sim, self.args = Simulator(args.sim), args
         self.job, self.n, self.ollama, self.ollama_t = None, 0, False, 0
+        self.evals, self.server = EvalRunner(), None
 
     def ollama_ok(self):
         if time.time() - self.ollama_t > 5:
@@ -396,7 +400,7 @@ class Panel:
     def state(self):
         return {"sim": self.sim.state(), "ollama": self.ollama_ok(), "model": gm.DEFAULT_MODEL,
                 "planner": str(Path(self.args.planner).expanduser()), "planner_found": Path(self.args.planner).expanduser().exists(),
-                "job": self.job.public() if self.job else None}
+                "job": self.job.public() if self.job else None, "evals": self.evals.status()}
 
     def world(self, name):
         return json.loads(WORLDS[name].read_text())
@@ -404,6 +408,8 @@ class Panel:
     def plan(self, body):
         if self.job and self.job.stage in ("llm", "compile", "flying"):
             return False, "A request is still being processed."
+        if self.evals.running():         # one Ollama: a mission now would slow the run and distort its times
+            return False, "An evaluation is running (Evaluation tab). Plan missions after it, or stop it first."
         w = body.get("world", "v1")
         req = (body.get("request") or "").strip()
         if w not in WORLDS or not req:
@@ -417,6 +423,18 @@ class Panel:
         self.job = Job(self.n, opts, WORLDS[w])
         threading.Thread(target=self.job.run, daemon=True).start()
         return True, "started"
+
+    def quit(self):
+        """Stop the panel server. Refused while something the panel started still runs: when the panel's WSL
+        session ends, WSL may shut down and stop that work too."""
+        if self.evals.running():
+            return False, "An evaluation is running. Stop it (or let it finish) before quitting the panel."
+        if self.sim.proc and self.sim.proc.poll() is None:
+            return False, "The simulator started from the panel is running. Stop it first."
+        if self.job and self.job.fly_proc and self.job.fly_proc.poll() is None:
+            return False, "A flight is running."
+        threading.Timer(0.5, self.server.shutdown).start()
+        return True, "Panel closed. You can close this window; the desktop icon starts it again."
 
     def fly(self):
         j, s = self.job, self.sim.state()
@@ -455,6 +473,17 @@ def make_handler(panel):
                 return self.send(panel.state())
             if path.startswith("/api/world/") and path.rsplit("/", 1)[1] in WORLDS:
                 return self.send(panel.world(path.rsplit("/", 1)[1]))
+            if path == "/api/evals/sets":
+                return self.send(__import__("evals").test_sets())
+            if path == "/api/evals/reports":
+                return self.send(panel.evals.reports())
+            if path == "/api/evals/report":
+                from urllib.parse import parse_qs, urlparse
+                name = parse_qs(urlparse(self.path).query).get("name", [""])[0]
+                try:
+                    return self.send(panel.evals.report(name).encode(), ctype="text/plain; charset=utf-8")
+                except FileNotFoundError:
+                    return self.send({"error": "no such report"}, 404)
             if path == "/api/plan.png" and panel.job and panel.job.plan_file:
                 png = panel.job.plan_file.with_name("trajectories.png")
                 if png.exists():
@@ -469,7 +498,10 @@ def make_handler(panel):
                       "/api/sim/stop": panel.sim.stop,
                       "/api/plan": lambda: panel.plan(body),
                       "/api/fly": panel.fly,
-                      "/api/abort": lambda: panel.job.abort() if panel.job else (False, "No flight is running.")}
+                      "/api/abort": lambda: panel.job.abort() if panel.job else (False, "No flight is running."),
+                      "/api/evals/start": lambda: panel.evals.start(body.get("runs", [])),
+                      "/api/evals/stop": panel.evals.stop,
+                      "/api/quit": panel.quit}
             if self.path not in routes:
                 return self.send({"error": "not found"}, 404)
             try:
@@ -489,7 +521,11 @@ def main():
     ap.add_argument("--no-browser", action="store_true")
     args = ap.parse_args()
     panel = Panel(args)
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(panel))
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(panel))
+    except OSError:
+        sys.exit(f"Port {args.port} is in use: the panel is probably running already. Open http://localhost:{args.port}")
+    panel.server = server
     url = f"http://127.0.0.1:{args.port}"
     print(f"Control panel: {url}   (Ctrl+C to quit; a simulator started from the panel keeps running)")
     if not args.no_browser:

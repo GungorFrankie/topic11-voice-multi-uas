@@ -84,6 +84,22 @@ pre.log{background:#0f1626;color:#d8e0f0;font:12px/1.45 var(--mono);padding:9px 
 .mode{font:600 11.5px var(--mono);padding:2px 8px;border-radius:6px;background:var(--soft);color:var(--muted)}
 .mode.live{background:var(--okbg);color:var(--ok)} .mode.preview{background:#e8edff;color:var(--accent)}
 .hidden{display:none!important}
+main.wide{grid-template-columns:1fr} main.wide .mapcard{display:none}
+.queue td,.queue th{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;font-size:13px}
+.queue th{color:var(--muted);font-weight:600;font-size:12px}
+.bar{height:8px;background:var(--soft);border-radius:4px;overflow:hidden;min-width:160px}
+.bar i{display:block;height:100%;background:var(--accent)}
+.st{font:600 11.5px var(--mono);padding:1px 7px;border-radius:5px;background:var(--soft);color:var(--muted)}
+.st.running{background:#e8edff;color:var(--accent)} .st.done{background:var(--okbg);color:var(--ok)} .st.stopped{background:var(--warnbg);color:var(--warn)}
+.reps{display:flex;flex-direction:column;gap:4px;max-height:260px;overflow:auto}
+.rep{display:flex;gap:10px;align-items:center;padding:5px 8px;border:1px solid var(--line);border-radius:7px;font-size:13px;cursor:pointer}
+.rep:hover{background:var(--soft)} .rep.on{border-color:var(--accent);background:#eef2ff}
+.rep .n{font:600 12.5px var(--mono);min-width:250px} .rep .m{color:var(--muted);font-size:12px}
+.md{font-size:13.5px} .md h1{font-size:17px;margin:4px 0 6px} .md h2{font-size:13px;margin:16px 0 6px}
+.md table{border-collapse:collapse;margin:6px 0 10px;font-size:12.5px} .md td,.md th{border:1px solid var(--line);padding:3px 7px}
+.md th{background:var(--soft)} .md blockquote{margin:6px 0;padding:6px 10px;background:var(--warnbg);border-radius:6px}
+.md code{font:12px var(--mono);background:var(--soft);padding:0 4px;border-radius:4px}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 </style>
 </head>
 <body>
@@ -94,6 +110,8 @@ pre.log{background:#0f1626;color:#d8e0f0;font:12px/1.45 var(--mono);padding:9px 
     <span class="chip"><span class="dot" id="c-scene"></span><span id="c-scene-t">Scene</span></span>
     <span class="chip"><span class="dot" id="c-llm"></span><span id="c-llm-t">Ollama</span></span>
     <span class="chip"><span class="dot" id="c-plan"></span><span id="c-plan-t">4DPlanning</span></span>
+    <span class="chip hidden" id="c-eval"><span class="dot warn"></span><span id="c-eval-t">Evaluation running</span></span>
+    <button class="btn" id="b-quit" style="padding:3px 10px;font-size:12px" title="Stop the panel server">Quit</button>
   </div>
 </header>
 
@@ -102,6 +120,7 @@ pre.log{background:#0f1626;color:#d8e0f0;font:12px/1.45 var(--mono);padding:9px 
   <div class="tabs">
     <button class="tab on" data-tab="mission">Mission</button>
     <button class="tab" data-tab="sim">Simulator</button>
+    <button class="tab" data-tab="eval">Evaluation</button>
   </div>
 
   <!-- ============================== MISSION -->
@@ -187,6 +206,42 @@ pre.log{background:#0f1626;color:#d8e0f0;font:12px/1.45 var(--mono);padding:9px 
     <pre class="log" id="s-log">(started from a terminal: its output stays in that terminal)</pre>
     <div class="small muted" style="margin-top:6px" id="s-dir"></div>
   </div>
+
+  <!-- ============================== EVALUATION -->
+  <div id="tab-eval" class="hidden">
+    <h2>1 · Runs to start</h2>
+    <div class="row">
+      <div class="seg" id="e-world"><button data-w="v1">World 1</button><button data-w="v2">World v2 campus</button></div>
+      <label class="opt">Test set <select id="e-tests"></select></label>
+      <label class="small" id="e-alloc-l"><input type="checkbox" id="e-alloc"> drones chosen by code (allocator)</label>
+      <label class="opt">Tag <input id="e-tag" style="width:150px;font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:7px"></label>
+      <label class="opt">Context <input type="number" id="e-ctx" placeholder="auto" style="width:80px"></label>
+      <button class="btn" id="b-eadd">Add to queue</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <span class="small muted">Preset:</span>
+      <button class="btn" id="b-preset" style="font-weight:500">World 1 + all four world v2 runs</button>
+      <label class="opt" style="flex-direction:row;align-items:center;gap:6px">label <input id="e-label" value="r2" style="width:60px;font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px"></label>
+      <span class="small muted">tags become eval-v1-&lt;label&gt;, eval-v2-&lt;label&gt;, …</span>
+    </div>
+    <table class="queue" style="width:100%;margin-top:10px;border-collapse:collapse" id="e-queue"></table>
+    <div class="row" style="margin-top:10px">
+      <button class="btn primary" id="b-estart">Start queue</button>
+      <button class="btn danger" id="b-estop">Stop running queue</button>
+      <span class="small muted">Runs keep going when the panel is closed. A stopped run continues where it stopped when started again with the same tag.</span>
+    </div>
+    <div class="msg" id="e-msg"></div>
+
+    <h2>2 · Progress</h2>
+    <div id="e-prog" class="small muted">No queue started from the panel yet.</div>
+    <pre class="log hidden" id="e-log"></pre>
+
+    <h2>3 · Reports</h2>
+    <div class="small muted" style="margin-bottom:6px">Click one report to read it; tick two to compare their tables side by side.</div>
+    <div class="reps" id="e-reps"></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="b-ecmp" disabled>Compare the two ticked reports</button></div>
+    <div id="e-view" class="md" style="margin-top:12px"></div>
+  </div>
 </section>
 
 <!-- ============================== MAP -->
@@ -240,6 +295,9 @@ document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
   document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === b));
   $("#tab-mission").classList.toggle("hidden", b.dataset.tab !== "mission");
   $("#tab-sim").classList.toggle("hidden", b.dataset.tab !== "sim");
+  $("#tab-eval").classList.toggle("hidden", b.dataset.tab !== "eval");
+  document.querySelector("main").classList.toggle("wide", b.dataset.tab === "eval");
+  if (b.dataset.tab === "eval") loadEval();
 });
 function chooseMissionWorld(w){
   mWorld = w; seg($("#m-world"), w);
@@ -293,7 +351,7 @@ async function refresh(){
   if (!S.planner_found && $("#m-planner").value === "4d" && !S.job) $("#m-planner").value = "straight";
   if (!mWorld) chooseMissionWorld(sim.scene === "v2" ? "v2" : "v1");
   if (!sWorld) { sWorld = sim.scene === "v2" ? "v2" : "v1"; seg($("#s-world"), sWorld); }
-  renderSim(sim); renderJob(S.job);
+  renderSim(sim); renderJob(S.job); renderEval(S.evals);
   drawMap();
   setTimeout(refresh, S.job && S.job.fly.running ? 400 : 800);
 }
@@ -471,6 +529,122 @@ function drawMap(){
       (plan ? `<span><i style="background:#2F57B2;opacity:.55;height:3px;vertical-align:3px"></i>planned path</span><span><i style="border:1.5px solid #2F57B2;border-radius:50%;background:#fff"></i>camera position</span>` : "");
   }
 }
+// ---------------------------------------------------------------- evaluation
+let eSets = [], eWorld = "v1", eQueue = [], eTicked = [], eLoaded = false;
+async function loadEval(){
+  if (!eLoaded) { eSets = await api("/api/evals/sets"); eLoaded = true; eChooseWorld(eWorld); }
+  loadReports();
+}
+function eChooseWorld(w){
+  eWorld = w; seg($("#e-world"), w);
+  $("#e-tests").innerHTML = eSets.filter(t => t.world === w).map(t => `<option value="${t.name}">${t.name} (${t.n})</option>`).join("");
+  $("#e-alloc-l").classList.toggle("hidden", w !== "v2"); if (w !== "v2") $("#e-alloc").checked = false;
+  eSuggestTag();
+}
+function eSuggestTag(){
+  const t = $("#e-tests").value || "", held = t.includes("_new") ? "-new" : "", al = $("#e-alloc").checked ? "-alloc" : "";
+  $("#e-tag").value = (eWorld === "v1" ? "eval-v1" : "eval-v2" + al + held) + "-" + ($("#e-label").value || "r");
+}
+$("#e-world").querySelectorAll("button").forEach(b => b.onclick = () => eChooseWorld(b.dataset.w));
+$("#e-tests").onchange = eSuggestTag; $("#e-alloc").onchange = eSuggestTag; $("#e-label").oninput = eSuggestTag;
+function eCount(name){ return (eSets.find(t => t.name === name) || {}).n || 0; }
+function drawQueue(){
+  $("#e-queue").innerHTML = eQueue.length ? `<tr><th>Tag</th><th>World</th><th>Test set</th><th>Allocator</th><th>Requests</th><th></th></tr>` +
+    eQueue.map((r, i) => `<tr><td><code>${esc(r.tag)}</code></td><td>${r.world}</td><td>${esc(r.tests)}</td><td>${r.allocator ? "yes" : "–"}</td>
+      <td>${eCount(r.tests)}</td><td><button class="btn" data-i="${i}" style="padding:2px 8px">✕</button></td></tr>`).join("") +
+    `<tr><td colspan="4" class="muted">about 1–3 min per request</td><td><b>${eQueue.reduce((a, r) => a + eCount(r.tests), 0)}</b></td><td></td></tr>`
+    : `<tr><td class="muted">Queue empty: add runs above or use the preset.</td></tr>`;
+  $("#e-queue").querySelectorAll("button[data-i]").forEach(b => b.onclick = () => { eQueue.splice(+b.dataset.i, 1); drawQueue(); });
+}
+$("#b-eadd").onclick = () => {
+  eQueue.push({tag: $("#e-tag").value.trim(), world: eWorld, tests: $("#e-tests").value, allocator: $("#e-alloc").checked,
+               ctx: +$("#e-ctx").value || null});
+  drawQueue();
+};
+$("#b-preset").onclick = () => {
+  const L = $("#e-label").value || "r";
+  eQueue = [{tag: `eval-v1-${L}`, world: "v1", tests: "commands_eval.txt", allocator: false},
+            {tag: `eval-v2-${L}`, world: "v2", tests: "commands_eval_v2.txt", allocator: false},
+            {tag: `eval-v2-new-${L}`, world: "v2", tests: "commands_eval_v2_new.txt", allocator: false},
+            {tag: `eval-v2-alloc-${L}`, world: "v2", tests: "commands_eval_v2.txt", allocator: true},
+            {tag: `eval-v2-alloc-new-${L}`, world: "v2", tests: "commands_eval_v2_new.txt", allocator: true}];
+  drawQueue();
+};
+$("#b-estart").onclick = async () => {
+  const r = await api("/api/evals/start", {runs: eQueue});
+  setMsg($("#e-msg"), r.message, r.ok ? "ok" : "bad"); if (r.ok) { eQueue = []; drawQueue(); }
+};
+$("#b-estop").onclick = async () => { const r = await api("/api/evals/stop", {}); setMsg($("#e-msg"), r.message, r.ok ? "warn" : "bad"); };
+$("#b-quit").onclick = async () => {
+  const r = await api("/api/quit", {});
+  if (r.ok) document.body.innerHTML = `<div style="padding:40px;font:16px system-ui">${esc(r.message)}</div>`;
+  else alertMsg(r.message);
+};
+function alertMsg(t){ const m = document.querySelector("#tab-eval:not(.hidden) #e-msg") || $("#m-msg"); setMsg(m, t, "bad"); }
+function fmtDur(s){ if (s == null) return "–"; const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h ? `${h} h ${m} min` : `${m} min`; }
+let lastDone = "";
+function renderEval(ev){
+  if (!ev) return;
+  $("#c-eval").classList.toggle("hidden", !ev.running);
+  $("#b-estop").disabled = !ev.running; $("#b-estart").disabled = ev.running;
+  if (!ev.runs || !ev.runs.length) return;
+  const cur = ev.runs.find(r => r.state === "running");
+  if (cur) $("#c-eval-t").textContent = `Evaluation ${cur.tag}: ${cur.done}/${cur.total}`;
+  $("#e-prog").classList.remove("muted");
+  $("#e-prog").innerHTML = `<table class="queue" style="width:100%;border-collapse:collapse"><tr><th>Run</th><th>State</th><th>Progress</th><th></th></tr>` +
+    ev.runs.map(r => `<tr><td><code>${esc(r.tag)}</code> <span class="muted">${esc(r.tests)}${r.allocator ? " · allocator" : ""}</span></td>
+      <td><span class="st ${r.state}">${r.state}</span></td>
+      <td><div class="bar"><i style="width:${Math.round(100 * r.done / Math.max(r.total, 1))}%"></i></div></td><td>${r.done}/${r.total}</td></tr>`).join("") + `</table>
+    <div style="margin-top:6px">${ev.running ? `Now: <code>${esc(ev.current || "starting …")}</code> · time left ≈ ${fmtDur(ev.eta_s)}` :
+      "Not running." + (ev.runs.some(r => r.state === "stopped") ? " Stopped runs continue where they stopped when started again with the same tags." : "")}</div>`;
+  const lg = $("#e-log"); lg.classList.toggle("hidden", !ev.tail || !ev.tail.length);
+  const atEnd = lg.scrollTop + lg.clientHeight >= lg.scrollHeight - 8; lg.textContent = (ev.tail || []).join("\n"); if (atEnd) lg.scrollTop = lg.scrollHeight;
+  const doneKey = ev.runs.filter(r => r.state === "done").map(r => r.tag).join(",");
+  if (doneKey !== lastDone) { lastDone = doneKey; if (eLoaded) loadReports(); }
+}
+async function loadReports(){
+  const reps = await api("/api/evals/reports");
+  $("#e-reps").innerHTML = reps.map(r => `<div class="rep" data-n="${esc(r.name)}"><input type="checkbox" data-c="${esc(r.name)}" ${eTicked.includes(r.name) ? "checked" : ""}>
+    <span class="n">${esc(r.name.replace(/^eval_|\.md$/g, ""))}</span><span class="m">${esc(new Date(r.mtime * 1000).toLocaleString())} · ${esc(r.meta.replace(/^\S+ \S+ \S+ · /, ""))}</span></div>`).join("")
+    || `<div class="small muted">No reports yet.</div>`;
+  $("#e-reps").querySelectorAll(".rep").forEach(d => d.onclick = async ev => {
+    if (ev.target.tagName === "INPUT") return;
+    document.querySelectorAll(".rep").forEach(x => x.classList.toggle("on", x === d));
+    $("#e-view").innerHTML = md(await (await fetch("/api/evals/report?name=" + encodeURIComponent(d.dataset.n))).text());
+  });
+  $("#e-reps").querySelectorAll("input[data-c]").forEach(c => c.onchange = () => {
+    eTicked = [...document.querySelectorAll("input[data-c]:checked")].map(x => x.dataset.c).slice(-2);
+    document.querySelectorAll("input[data-c]").forEach(x => x.checked = eTicked.includes(x.dataset.c));
+    $("#b-ecmp").disabled = eTicked.length !== 2;
+  });
+}
+$("#b-ecmp").onclick = async () => {
+  const texts = await Promise.all(eTicked.map(n => fetch("/api/evals/report?name=" + encodeURIComponent(n)).then(r => r.text())));
+  const keep = t => t.split(/\n(?=## )/).filter((sec, i) => i === 0 || /^## (Overall|Partial credit|Accuracy per category)/.test(sec)).join("\n");
+  $("#e-view").innerHTML = `<div class="cmp">${texts.map(t => `<div>${md(keep(t))}</div>`).join("")}</div>`;
+};
+function inl(t){ return esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*(.+?)\*/g, "<i>$1</i>").replace(/`(.+?)`/g, "<code>$1</code>"); }
+function md(text){
+  const L = text.split("\n"); let h = "", i = 0;
+  while (i < L.length) {
+    const l = L[i];
+    if (/^\|/.test(l)) {
+      const rows = []; while (i < L.length && /^\|/.test(L[i])) rows.push(L[i++]);
+      const cells = r => r.replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+      h += "<table>" + rows.filter(r => !/^\|[-|: ]+\|$/.test(r)).map((r, k) =>
+        "<tr>" + cells(r).map(c => k === 0 ? `<th>${inl(c)}</th>` : `<td>${inl(c)}</td>`).join("") + "</tr>").join("") + "</table>";
+      continue;
+    }
+    if (/^### /.test(l)) h += `<h2>${inl(l.slice(4))}</h2>`;
+    else if (/^## /.test(l)) h += `<h2>${inl(l.slice(3))}</h2>`;
+    else if (/^# /.test(l)) h += `<h1>${inl(l.slice(2))}</h1>`;
+    else if (/^> /.test(l)) h += `<blockquote>${inl(l.slice(2))}</blockquote>`;
+    else if (l.trim()) h += `<p>${inl(l)}</p>`;
+    i++;
+  }
+  return h;
+}
+drawQueue();
 refresh();
 </script>
 </body>

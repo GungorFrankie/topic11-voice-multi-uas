@@ -1,7 +1,25 @@
 # Control panel
 
-A local web page to run the pipeline without typing commands: start the simulator, plan a mission from a typed
-request, preview it and fly it with a live map.
+A local program to run the pipeline without typing commands: start the simulator, plan a mission from a typed
+request, preview it and fly it with a live map, and run and compare evaluations.
+
+## As a desktop program (Windows + WSL)
+
+Once, in WSL:
+
+```bash
+cd ~/topic11-voice-multi-uas
+bash ui/install_desktop.sh
+```
+
+This creates **Topic 11 Mission Planner** on the Windows desktop and in the Start menu (files in
+`%LOCALAPPDATA%\Topic11Panel`). A double-click starts the panel in a hidden WSL process (and Ollama if it is not
+running), then opens it as a Chrome app window: its own window and taskbar icon, no tabs. A second double-click only
+opens the window again. Closing the window does not stop the panel or anything it runs; the **Quit** button in the
+header stops the panel (refused while an evaluation, a flight or a simulator started from the panel is running,
+because WSL could stop them when the panel's session ends). The panel's own output goes to `ui/logs/panel.log`.
+
+From a terminal it still works as before:
 
 ```bash
 cd ~/topic11-voice-multi-uas
@@ -47,4 +65,19 @@ Everything is logged as on the command line: `pipeline/logs/llm_runs.csv`, `pipe
 (latency per stage), `pipeline/missions/`, `pipeline/plan4d_out/<time>/` (plan and figure) and the flight logs in
 `pipeline/logs/`.
 
-Planned next: an Experiments tab (start `run_eval.py`, follow its progress, read the reports).
+## Evaluation tab
+
+- **Runs to start:** world, test set, allocator (world v2), tag and, if needed, a smaller context window. Runs are
+  collected in a queue; the preset fills it with world 1 and all four world v2 runs under one label
+  (`eval-v1-<label>`, `eval-v2-<label>`, `eval-v2-new-<label>`, `eval-v2-alloc-<label>`, `eval-v2-alloc-new-<label>`).
+- **Start queue** runs them one after another as one detached process (as the `nohup` command in the main README);
+  it keeps running when the window or the panel is closed. Output: `ui/logs/eval_queue_<time>.log`.
+- **Progress:** state and progress per run, the current request, an estimate of the time left, the end of the log.
+  While a queue runs, *Plan mission* is locked: both would use the same Ollama, and the run's times would be wrong.
+- **Stop running queue** stops it; starting the same runs again later continues where they stopped (`run_eval.py`
+  skips requests already in `pipeline/logs/eval_<tag>.csv` and refuses a log written by another test set or prompt).
+- **Reports:** every `pipeline/results/eval_*.md`; click one to read it, tick two to compare their tables side by side
+  (e.g. the first world v2 run against the re-run, or with and without the allocator).
+
+Planned for January (Task 6): a microphone button in the Mission tab (recorded in the browser, transcribed with
+Whisper on the processor) and a Speech tab that records spoken test requests for the spoken-vs-typed evaluation.
