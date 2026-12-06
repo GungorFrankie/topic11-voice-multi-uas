@@ -26,7 +26,7 @@ Speech input is planned for January 2027.
 | 4 Validators and correction | Done: 10 rule groups, correction loop, fail closed | [docs/04_validators.md](docs/04_validators.md) |
 | 5 Mission compiler (4D) | 4DPlanning + own separation check and delay repair; world v3: inspections, buildings, no-fly zones, return to start. Webots: two world v1 flights; campus scene for world v3 ready | [`task5_compiler/`](task5_compiler/README.md) |
 | 6 Speech-to-text | Not started (planned for January 2027) | – |
-| 7 Evaluation | eval-v1 (25 requests, world v1). World v3 (51 + 17 requests, allocation baselines) built and checked, not yet run. Not yet covered: UAS counts, execution success over a flight subset, spoken requests | [docs/05_results.md](docs/05_results.md) |
+| 7 Evaluation | eval-v1 (25 requests, world v1); eval-v3 (51 + 17 requests, world v3, with allocation baselines; preliminary). Not yet covered: UAS counts, execution success over a flight subset, spoken requests | [docs/05_results.md](docs/05_results.md) |
 
 ### Deliverables
 
@@ -56,7 +56,7 @@ The questions and metrics are being refined with the supervisor for the mid-term
 ## Preliminary results
 
 All numbers come from small tests with one model (`qwen3:4b`) on one laptop GPU (GTX 1650 Ti, 4 GB) and one
-test world. They show that the pipeline works; they are not yet statistically meaningful.
+test world per run. They show that the pipeline works; most are not yet statistically meaningful.
 
 - **Tasks 3–4 (8 requests, 15 Nov 2026):** correct missions went from 3/8 (prompt v1) to 4/8 (prompt v2) to 6/8
   (prompt v2 with validators and up to 3 correction rounds). With validators, no unsafe mission was accepted
@@ -67,6 +67,11 @@ test world. They show that the pipeline works; they are not yet statistically me
   passed (paired McNemar test against LLM only: p = 0.008). Most of the gain came from refusing invalid missions;
   correction turned only two invalid answers into valid missions. The remaining error is a request for a parcel
   that does not exist ("insulin"), which the model answered with a mission that passed the validators.
+- **World v3, first evaluation (51 + 17 requests, 6 Dec 2026, preliminary):** main set LLM only 66 % correct with
+  12 unsafe missions passed; validators with up to 3 rounds 84 % with none passed (p = 0.004); drones chosen by code
+  (allocator) 90 % (p = 0.031 against validators alone). The model chose the best drones in 13 of 28 valid missions,
+  the allocator in 28 of 30. Cost: 8 of 35 possible requests refused, mostly because the model repeats the same error
+  in every round. Held-out set: same direction. Details: [docs/05_results.md](docs/05_results.md#eval-v3-world-v3-6-dec-2026-preliminary).
 - **Task 5 (20 Nov 2026, Webots):**
 
   | Run | Planned closest distance | Flown closest distance | Behind schedule | Tracking error mean / max |

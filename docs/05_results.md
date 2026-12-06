@@ -108,6 +108,43 @@ Paired comparison LLM only → k = 3: 8 requests became correct, none became wro
 - The intervals are wide (about ±10–20 percentage points).
 - The unsafe-pass check is independent code, but it uses the same limits from `world.json` that the validators enforce.
 
-## World v3
+## Eval-v3: world v3 (6 Dec 2026, preliminary)
 
-Not yet evaluated with the model; setup, test sets and checks: [06_world_v3.md](06_world_v3.md).
+qwen3:4b, prompt v3.3, temperature 0, seed 42, context 4,096; one run per set. Setup and test sets:
+[06_world_v3.md](06_world_v3.md). Reports: `pipeline/results/eval_eval-v3*.md`.
+
+| Run | Requests | LLM only | Validators k=0 | Validators k=3 | Allocator k=0 | Unsafe pass (LLM only) | False refusals (k=3) |
+|---|---|---|---|---|---|---|---|
+| eval-v3 (main) | 50 of 51 | 66 % (52–78) | 78 % (65–87) | 84 % (71–92) | 90 % (79–96) | 12/50 | 8/35 |
+| eval-v3-new (held-out) | 17 | 53 % (31–74) | 71 % (47–87) | 76 % (53–90) | 82 % (59–94) | 6/17 | 3/11 |
+| eval-v3-alloc (allocator every round) | 51 | 76 % (63–86) | 88 % (77–94) | 88 % (77–94) | – | 6/51 | 4/36 |
+| eval-v3-alloc-new | 17 | 71 % (47–87) | 88 % (66–97) | 88 % (66–97) | – | 4/17 | 2/11 |
+
+With validators no unsafe mission passed in any run or setting. Paired on the main set: LLM only → validators k=3,
+9 requests became correct and none wrong (exact McNemar p = 0.004); validators k=0 → allocator k=0, 6 became
+correct and none wrong (p = 0.031). On the held-out set the direction is the same, but 17 requests are too few for
+significance (p = 0.125 and 0.5). Request 25 of the main set timed out (600 s) and is not counted.
+
+**Allocation (RQ3), main set:** the drones chosen by the model in valid missions flew 1.06 times the distance of the
+best assignment and were the best choice in 13 of 28 missions; the rule "nearest suitable drone" gives 1.06 and 18
+of 35; the allocator 1.02 and 28 of 30. Held-out: model 1.05 (4 of 7), nearest rule 1.08 (4 of 11), allocator 1.00
+(8 of 8).
+
+**Cost:** more false refusals than in world 1 (8 of 35 vs. 0 of 16 at k=3) and more time (mean 92 s LLM only, 137 s
+with up to 3 rounds). All 8 wrong answers of the main run at k=3 are refusals of possible requests:
+
+| Pattern (same error in every round) | Requests | Cause |
+|---|---|---|
+| E1 battery hint ignored | 6, 23, 49 | the model keeps cf237 (41 %); the allocator fixes all three |
+| L1 on an inspection object | 12 | the model writes `goto water_tank`; the L1 message then says to refuse |
+| Q1 final land missing | 14, 22 | the model ends cf238 with `inspect` |
+| Malformed long answer | 20 | 3,518 answer tokens beyond the 4,096-token context |
+| Model refusal | 51 | long answer (3,755 tokens), then a refusal |
+
+**Valid but not meant (RQ1):** a few missions passed every rule with a wrong order or wrong targets (main set 14 and
+25 in the allocator run; held-out 7). Rules check validity, not meaning.
+
+**Caution:** the runs with and without `--allocator` are separate model calls, and some first answers differ between
+them although temperature is 0 and the seed fixed. Settings are compared within one run (paired).
+
+Open points for prompt v3.4 (after the mid-term): [review_after_eval_v3.md](review_after_eval_v3.md).

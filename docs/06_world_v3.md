@@ -144,5 +144,6 @@ python3 run_pipeline.py "Bring the blood sample to the lab." --world world_v3.js
 
 ## Status (6 Dec 2026)
 
-Built and checked without the model: world, rules, prompt, allocator, test sets, compiler. Not yet evaluated with the
-model in world v3, and not yet flown in the Webots campus scene with 4DPlanning.
+Built and checked: world, rules, prompt, allocator, test sets, compiler. First evaluation with the model (prompt v3.3,
+all four sets): [05_results.md](05_results.md#eval-v3-world-v3-6-dec-2026-preliminary). Not yet flown in the Webots
+campus scene as part of an evaluation.
