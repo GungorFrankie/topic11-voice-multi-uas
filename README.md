@@ -63,7 +63,8 @@ the model in [`tests/mocks/`](tests/mocks/) run on any computer, without GPU.
 - **Simulator:** choose World 1 or the World 2 campus, start and stop Webots (optionally without the 3D window),
   see all eight drones.
 - **Mission:** type a request, follow the model's answers and the validator messages round by round, see the
-  mission and the 4D plan, play the plan on a map, fly it in Webots with live positions.
+  mission and the 4D plan, play the plan on a map, fly it in Webots with live positions. Under the map, the fleet
+  table shows every drone's status, what it can do (carry, camera), payload, battery and range.
 - **Evaluation:** queue evaluation runs, follow their progress, read the reports and compare two side by side.
 
 Details: [ui/README.md](ui/README.md).
@@ -101,44 +102,51 @@ Details: [docs/02_mission_language.md](docs/02_mission_language.md) and [docs/06
 
 ## Results so far
 
-All numbers come from one model (`qwen3:4b`) on one laptop GPU (GTX 1650 Ti, 4 GB) and test sets written by the
-team. They are preliminary. Full tables, test sets and method: [docs/05_results.md](docs/05_results.md).
+Evaluation of version 1.0 (6 Dec 2026, run `r2`): one model (`qwen3:4b`), prompts P2 (World 1) and P4 (World 2),
+temperature 0, seed 42, test sets written by the team, every request scored. Reports: `pipeline/results/eval_eval-*-r2.md`;
+full tables and method: [docs/05_results.md](docs/05_results.md). The run used a laptop with an NVIDIA GeForce RTX
+3050 Laptop GPU (6 GB), faster than the laptop of the earlier tests, so its times are much shorter than the
+latency numbers below.
 
-| Test | Model only | With validators (up to 3 rounds) | Drones chosen by code |
+| Test | Model only | With validators (up to 3 rounds) | Drones chosen by code (no correction rounds) |
 |---|---|---|---|
-| World 1, 25 requests (5 Dec 2026) | 16/25 correct, 8 unsafe missions passed | 24/25, none passed (p = 0.008) | – |
-| World 2, 50 of 51 requests scored, 1 timed out (6 Dec 2026, prompt P3) | 33/50 (66 %), 12 unsafe passed | 42/50 (84 %), none passed (p = 0.004) | 45/50 (90 %) without correction rounds (p = 0.031 against validators without correction, 39/50) |
+| World 1, 25 requests (prompt P2) | 16/25 (64 %), 7 unsafe passed | 23/25 (92 %), none passed (p = 0.016) | – |
+| World 2, 51 requests (prompt P4) | 32/51 (63 %), 10 unsafe passed | 44/51 (86 %), none passed (p < 0.001) | 43/51 (84 %) (p = 0.125 against validators without correction, 39/51) |
+| World 2 held-out, 17 requests | 12/17 (71 %), 3 unsafe passed | 16/17 (94 %), none passed | 15/17 (88 %) |
 
 All settings in a row are read from the same model answers (paired). "Unsafe" means the mission breaks our own rules
 (battery, payload, names, order, no-fly zones), counted by a separate check that uses the same limits as the validators.
 
-- **What the validators buy:** no mission that broke these rules was accepted in any run with validators. Most of the gain comes from
-  refusing invalid missions; correction rounds turn fewer answers into valid missions than expected, and they cost time.
-- **Drone choice:** in World 2 the model picked the best drones in 13 of its 28 correct missions, the allocator in 28 of
-  its 30 (each counted over its own correct missions, so not paired).
+- **What the validators buy:** no mission that broke these rules was accepted in any setting with validators. In World 1
+  all of the gain comes from refusing invalid missions (92 % with and without correction rounds); in World 2 correction
+  rounds add 10 points (76 → 86 %).
+- **Drone choice:** in World 2 the allocator chose the best drones in all 28 of its correct missions, the model in 18 of
+  its 32 (each counted over its own correct missions, so not paired).
+- **Errors left:** in World 2, 5 of the 7 wrong answers with validators are valid missions in the wrong order or to the
+  wrong place – rules cannot see what was meant (RQ1). False refusals: 2 of 36 possible requests. Next: an LLM-based
+  validator, compared with the rules on the same answers (see the plan below).
 - **Flights (Webots):** two drones crossing with 0.4 m required separation kept 0.71 m in flight; the whole chain
-  from request to flight kept the planned 1.00 m with no delay. Request to flyable plan took 112–143 s, almost all of
-  it the model; the compiler needed under 0.3 s.
+  from request to flight kept the planned 1.00 m with no delay. Request to flyable plan took 112–143 s on the laptop
+  (GTX 1650 Ti, 4 GB), almost all of it the model; the compiler needed under 0.3 s.
 - **4DPlanning:** we found two problems in the planner's output (a missed shared cell, paths in absolute time),
   described with minimal examples in [task5_compiler/README.md](task5_compiler/README.md).
-- **Changes after the World 2 run** (prompt P4, clearer validator messages, answer length limit): described in
-  [docs/review_first_run_world_v2.md](docs/review_first_run_world_v2.md); the re-run is in progress.
 
-Limits: small test sets written by the team, a single model and seed, simplified Webots motion instead of the real
-firmware, a dummy battery value from the simulator, and no speech input yet. All flights are in simulation; the results
+Limits: small test sets written by the team, a single model and seed, a small world (4 m × 4 m, eight nano drones),
+because the simulation runs slower than real time on one laptop GPU, simplified Webots motion instead of the real
+firmware, battery values from the world file instead of the simulator, and no speech input yet. All flights are in simulation; the results
 say nothing yet about the safety of real flights.
 
-## Status (6 December 2026)
+## Status (7 December 2026)
 
 | Task (topic sheet) | Status |
 |---|---|
 | 1 Simulation setup | Done: eight Crazyflies in Webots; [docs/01_setup.md](docs/01_setup.md) |
 | 2 Mission language | Done: six actions, `after` ordering, refusal, 21 example missions; [docs/02_mission_language.md](docs/02_mission_language.md) |
 | 3 Local LLM | Done: `qwen3:4b` via Ollama, prompts P1–P4; [docs/03_llm_generation.md](docs/03_llm_generation.md) |
-| 4 Validators and correction | Done: 10 rule groups, correction loop, fail closed; [docs/04_validators.md](docs/04_validators.md) |
+| 4 Validators and correction | Done: 11 rules in five groups (World 1) plus 4 for World 2, correction loop, fail closed; [docs/04_validators.md](docs/04_validators.md) |
 | 5 Mission compiler (4D) | Done: 4DPlanning plus our own separation check; World 1 flown in Webots; World 2 adds inspections, buildings, no-fly zones and return to start, with its campus scene in Webots; [task5_compiler/](task5_compiler/README.md) |
 | 6 Speech-to-text | Planned for January 2027 |
-| 7 Evaluation | World 1 and World 2 first runs done; re-run with prompt P4 in progress. Open: number of drones (RQ4), flight success over a subset, spoken requests |
+| 7 Evaluation | World 1 and World 2 evaluated with version 1.0 (run r2, all requests scored). Open: number of drones (RQ4), flight success over a subset, spoken requests, rule-based vs. LLM-based validator |
 
 | Deliverable | Status |
 |---|---|
@@ -146,6 +154,16 @@ say nothing yet about the safety of real flights.
 | Initial presentation (17 Nov 2026) | [`presentations/2026-11-17_initial/`](presentations/) |
 | Mid-term presentation (8 Dec 2026) | In preparation |
 | Demo video, research paper (10–12 pages), final presentation (5 Feb 2027) | Open |
+
+### Plan after the mid-term (supervisor feedback, 7 Dec 2026)
+
+| Item | Status |
+|---|---|
+| LLM-based validator: a second model call judges each mission (including what was meant); compared with the rule-based validators on the same answers – what each catches, false refusals, time | Planned, January 2027 (Task 7) |
+| Drones land to pick up and drop off goods (the compiler adds descent, landing, service time and takeoff at each place) | Planned |
+| "Helipad" renamed "landing pad" (world file, test sets, examples, panel) | Done |
+| Drone details in the panel: status, what each drone can do, payload, battery, range, position | Done |
+| World size stays small (4 m × 4 m) because of the simulation speed on one laptop GPU; reported as a limit | Noted |
 
 ### Research questions
 

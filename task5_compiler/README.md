@@ -58,7 +58,7 @@ compiled exactly as before (checked: identical trajectories for `cross_test_miss
   the object's dwell time. The plan lists every camera position with its hover window (`camera_points`), and
   `fly_4d.py` reports after the flight how many were reached (within 0.15 m during the window).
 - **Airspace:** buildings and inspection objects (`size_m`, `height_m`) and zones closed at all times are written as obstacles;
-  the helipad area, closed until t = 60 s, is written as a 4DPlanning no-fly zone with that time window. The own
+  the landing pad area, closed until t = 60 s, is written as a 4DPlanning no-fly zone with that time window. The own
   check also tests every cell of every drone against both. A path through an obstacle is refused; a path into a
   zone that is still closed is delayed until the zone opens.
 - **Final battery check:** waiting that the compiler adds in the air costs battery the validators could not know.

@@ -63,7 +63,7 @@ def load_tests(path):
 
 
 def apply_state(world, state):
-    """World as it is at the time of the request: 'cf233=busy; cf231.battery=30; helipad_area=open'."""
+    """World as it is at the time of the request: 'cf233=busy; cf231.battery=30; landing_pad_area=open'."""
     if not state:
         return world
     w = copy.deepcopy(world)
@@ -263,6 +263,17 @@ def mcnemar_exact(b, c):
     return min(1.0, 2 * tail)
 
 
+def gpu_name():
+    """Graphics card of this computer, for the report: times are only comparable on the same hardware."""
+    try:
+        import subprocess
+        out = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"], capture_output=True,
+                             text=True, timeout=5).stdout.strip().splitlines()
+        return out[0].strip() if out else "unknown"
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+
+
 def report(tests, args, world, log_path, out_path):
     global ACTIVE
     campus = world.get("version") == 2
@@ -287,7 +298,7 @@ def report(tests, args, world, log_path, out_path):
     tests = [(c, key_of(q, st), e) for c, q, e, st in tests]
     lines = [f"# Evaluation {args.tag}", "",
              f"{datetime.now():%d %b %Y %H:%M} · model {args.model} · prompt {gm.default_prompt(world)} · temperature 0 · "
-             f"{n_req} of {len(tests)} requests · test set `{Path(args.tests).name}`", "",
+             f"{n_req} of {len(tests)} requests · test set `{Path(args.tests).name}` · GPU {gpu_name()}", "",
              "One run per request with up to 3 correction rounds; all settings are read from the same answers "
              "(paired). *Unsafe pass* is checked independently of `validators.py`.", ""]
     failed = sum(r.get("outcome") == "call failed" for r in rows.values())
@@ -323,8 +334,9 @@ def report(tests, args, world, log_path, out_path):
         b = {p["req"]: p["correct"] for p in per if p["setting"] == y}
         gain = sum(1 for q in a if b.get(q) and not a[q])
         loss = sum(1 for q in a if a[q] and not b.get(q))
+        p = mcnemar_exact(gain, loss)
         return (f"Paired comparison {x} → {y}: {gain} request(s) became correct, {loss} became wrong; "
-                f"exact McNemar p = {mcnemar_exact(gain, loss):.3f}.")
+                f"exact McNemar p {'< 0.001' if p < 0.001 else f'= {p:.3f}'}.")
     lines += ["", paired("LLM only", "validators k=3")]
     if offline:
         lines += ["", paired("validators k=0", ALLOC_OFFLINE)]

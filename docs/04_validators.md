@@ -4,6 +4,12 @@
 one plain sentence. The validators are ordinary, deterministic Python code, not a second language model: the
 same mission always gives the same result.
 
+**Planned (January 2027): an LLM-based validator for comparison.** Rules cannot catch everything: a mission can follow
+every rule and still not be what was asked (in World 1, "Deliver the insulin to the hospital" became a valid delivery;
+in World 2, 5 of the 7 errors left are of this kind). A second model call will judge each mission against the request
+and the fleet state, and the two validators will be compared on the same answers: errors caught (rule errors and
+errors of meaning), false refusals, agreement, and time.
+
 ## Rules
 
 | Rule | Layer | Checks | Example message |

@@ -57,7 +57,8 @@ panel keeps running and can be stopped later from the panel or from its terminal
 - Docker must work without a password prompt, because the panel has no terminal. If Docker needs sudo on your
   computer, either add yourself to the docker group once (`sudo usermod -aG docker $USER`, then `wsl --shutdown` in
   Windows) or start the simulator in a terminal as before: the panel still sees it.
-- **Drones:** phase and position of cf231–cf238, read from their control services.
+- **Drones:** phase and position of cf231–cf238, read from their control services, with what each drone can do,
+  its payload, battery and (World 2) range from the world file.
 
 ## Mission tab
 
@@ -74,7 +75,11 @@ panel keeps running and can be stopped later from the panel or from its terminal
    shown round by round, as the model gets them. Then the mission per drone and the 4D plan: closest distance,
    repairs, mission time.
 4. **Preview** plays the plan on the map (1×, 4×, 10×), without the simulator.
-5. **Fly in Webots** is enabled only when the simulator is READY and shows the plan's world. The map then shows the
+5. **Fleet** (under the map): one row per drone with status, what it can do (carry, camera), payload, battery and,
+   in World 2, range (the distance it can still fly and land with the 20 % reserve). Drones that cannot fly are red.
+   Battery and status come from the world file (the simulator has no battery model); while the simulator shows the
+   same world, status and position are live.
+6. **Fly in Webots** is enabled only when the simulator is READY and shows the plan's world. The map then shows the
    real drone positions; with *back to start* the way back follows right after the mission. **Stop flight** stops
    sending commands; restart the simulator afterwards.
 

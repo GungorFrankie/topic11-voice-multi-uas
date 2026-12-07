@@ -73,6 +73,13 @@ pre.log{background:#0f1626;color:#d8e0f0;font:12px/1.45 var(--mono);padding:9px 
 .dr{border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:12.5px}
 .dr .id{display:flex;align-items:center;gap:6px;font:600 12.5px var(--mono)}
 .dr .ph{color:var(--muted)}
+.fleet{width:100%;border-collapse:collapse;margin-top:10px;font-size:12px}
+.fleet th,.fleet td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.fleet th{color:var(--muted);font-weight:600;font-size:11.5px}
+.fleet td.num,.fleet th.num{text-align:right;font-variant-numeric:tabular-nums}
+.fleet .batt{display:inline-block;width:42px;height:6px;border-radius:3px;background:var(--soft);vertical-align:1px;margin-right:6px;overflow:hidden}
+.fleet .batt i{display:block;height:100%;background:#1e9e8c}
+.fleet tr.low td{color:#a00a30} .fleet tr.low .batt i{background:#d20f41}
 .muted{color:var(--muted)} .small{font-size:12px}
 .mapcard{position:sticky;top:12px}
 #map text{paint-order:stroke;stroke:#fafbfd;stroke-width:3px;stroke-linejoin:round}
@@ -281,6 +288,9 @@ main.wide{grid-template-columns:1fr} main.wide .mapcard{display:none}
     <span class="small" id="p-tl" style="min-width:76px;text-align:right">t = 0.0 s</span>
   </div>
   <div class="legend" id="legend"></div>
+  <h2 style="margin:14px 0 0">Fleet</h2>
+  <table class="fleet" id="fleet" aria-label="Drones of the selected world"></table>
+  <div class="small muted" style="margin-top:6px" id="fleet-note"></div>
 </section>
 </main>
 
@@ -389,11 +399,14 @@ function renderSim(sim){
   $("#s-dir").textContent = "Simulator folder: " + sim.dir;
   if (sim.log.length) { const el = $("#s-log"), end = el.scrollTop + el.clientHeight >= el.scrollHeight - 8;
     el.textContent = sim.log.join("\n"); if (end) el.scrollTop = el.scrollHeight; }
+  if ((sim.scene === "v1" || sim.scene === "v2") && !worlds[sim.scene]) world(sim.scene).then(() => renderSim(S.sim));
   $("#s-drones").innerHTML = DRONES.map(u => {
     const d = sim.drones[u] || {};
     const pos = d.x == null ? "–" : `${d.x.toFixed(2)}, ${d.y.toFixed(2)}, ${d.z.toFixed(2)}`;
+    const f = ((worlds[sim.scene] || {})._fleet || []).find(r => r.id === u);
+    const info = f ? `<div class="small">${esc(f.can)}${f.payload_g ? " · " + f.payload_g + " g" : ""} · ${f.battery_pct} %${f.range_m != null ? " · " + f.range_m.toFixed(1) + " m" : ""}</div>` : "";
     return `<div class="dr"><div class="id"><span class="dot ${d.ok ? "ok" : d.phase ? "warn" : ""}"></span>${u}</div>
-      <div class="ph">${esc(d.phase || "no answer")}${d.stale ? " (slow)" : ""}</div><div class="small">${pos}</div></div>`;
+      <div class="ph">${esc(d.phase || "no answer")}${d.stale ? " (slow)" : ""}</div><div class="small">${pos}</div>${info}</div>`;
   }).join("");
 }
 
@@ -510,14 +523,14 @@ function drawMap(){
   (w.no_fly_zones || []).forEach(z => {
     const timed = z.closed !== "always";
     g += `<rect x="${X(z.x_min)}" y="${Y(z.y_max)}" width="${L(z.x_max-z.x_min)}" height="${L(z.y_max-z.y_min)}" fill="#d20f41" fill-opacity="${timed ? .07 : .14}" stroke="#d20f41" stroke-opacity=".5" ${timed ? 'stroke-dasharray="4 3"' : ""}/>
-      <text x="${X((z.x_min+z.x_max)/2)}" y="${Y(z.y_max)+11}" font-size="8.5" fill="#a00a30" text-anchor="middle">${esc(z.name.replace("_"," "))}${timed ? " · until " + z.closed_until_s + " s" : ""}</text>`;
+      <text x="${X((z.x_min+z.x_max)/2)}" y="${Y(z.y_max)+11}" font-size="8.5" fill="#a00a30" text-anchor="middle">${esc(z.name.replace(/_/g," "))}${timed ? " · until " + z.closed_until_s + " s" : ""}</text>`;
   });
   (w.buildings || []).forEach(b => g += `<rect x="${X(b.x-b.size_m[0]/2)}" y="${Y(b.y+b.size_m[1]/2)}" width="${L(b.size_m[0])}" height="${L(b.size_m[1])}" fill="#3e4c59" rx="2"/>
       <text x="${X(b.x)}" y="${Y(b.y)+3}" font-size="9" fill="#fff" text-anchor="middle" style="stroke:none">${b.height_m} m</text>`);
   (w.inspection_objects || []).forEach(o => g += `<rect x="${X(o.x-o.size_m[0]/2)}" y="${Y(o.y+o.size_m[1]/2)}" width="${Math.max(L(o.size_m[0]),4)}" height="${Math.max(L(o.size_m[1]),4)}" fill="#9aa5b1" rx="1"/>
       <text x="${X(o.x)}" y="${Y(o.y+o.size_m[1]/2)-5}" font-size="9.5" fill="#4b5563" text-anchor="middle" font-style="italic">${esc(o.label || o.name)}</text>`);
   w.places.forEach(p => g += `<rect x="${X(p.x)-5}" y="${Y(p.y)-5}" width="10" height="10" fill="#fff" stroke="#323f4b" stroke-width="1.4"/>
-      <text x="${X(p.x)}" y="${Y(p.y)+17}" font-size="10.5" font-weight="600" fill="#323f4b" text-anchor="middle">${esc(p.name.replace("_"," "))}</text>`);
+      <text x="${X(p.x)}" y="${Y(p.y)+17}" font-size="10.5" font-weight="600" fill="#323f4b" text-anchor="middle">${esc(p.name.replace(/_/g," "))}</text>`);
   w.uas.forEach(u => g += `<circle cx="${X(u.position.x)}" cy="${Y(u.position.y)}" r="6" fill="none" stroke="${color(u.id)}" stroke-width="1.5" stroke-dasharray="2 2"/>`);
   if (plan) {
     Object.entries(plan.trajectories).forEach(([u, wps]) =>
@@ -548,6 +561,7 @@ function drawMap(){
   $("#b-play").textContent = preview.playing ? "❚❚ Pause" : "▶ Preview";
   $("#p-tl").textContent = `t = ${(flying ? 0 : preview.t).toFixed(1)} s`;
   if (flying) $("#p-tl").textContent = "live";
+  drawFleet(w, live ? sim : null);
   const key = mWorld + (plan ? 1 : 0);
   if (key !== mapKey) { mapKey = key;
     $("#legend").innerHTML = `<span><i style="background:#fff;border:1.4px solid #323f4b"></i>place</span>` +
@@ -555,6 +569,24 @@ function drawMap(){
       `<span><i style="border:1.5px dashed #2F57B2;border-radius:50%"></i>start position</span><span><i style="background:#2F57B2;border-radius:50%"></i>drone in the air</span>` +
       (plan ? `<span><i style="background:#2F57B2;opacity:.55;height:3px;vertical-align:3px"></i>planned path</span><span><i style="border:1.5px solid #2F57B2;border-radius:50%;background:#fff"></i>camera position</span>` : "");
   }
+}
+function drawFleet(w, sim){
+  const rows = w._fleet || [], v2 = rows.some(r => r.range_m != null);
+  const head = `<tr><th>Drone</th><th>Status</th><th>Can do</th><th class="num">Payload</th><th>Battery</th>` +
+    (v2 ? `<th class="num">Range</th>` : "") + `<th class="num">Position (x, y${sim ? ", z" : ""})</th></tr>`;
+  $("#fleet").innerHTML = head + rows.map(r => {
+    const d = sim && sim.drones[r.id] || {};
+    const status = sim ? (d.phase || "no answer") : r.status;
+    const pos = sim && d.x != null ? `${d.x.toFixed(2)}, ${d.y.toFixed(2)}, ${d.z.toFixed(2)} m` : `${r.x}, ${r.y} m`;
+    return `<tr class="${r.low ? "low" : ""}"><td style="color:${color(r.id)};font-weight:650">${r.id}</td><td>${esc(status)}</td>` +
+      `<td>${esc(r.can)}</td><td class="num">${r.payload_g ? r.payload_g + " g" : "–"}</td>` +
+      `<td><span class="batt"><i style="width:${Math.max(0, Math.min(100, r.battery_pct))}%"></i></span>${r.battery_pct} %</td>` +
+      (v2 ? `<td class="num">${r.range_m.toFixed(1)} m</td>` : "") + `<td class="num">${pos}</td></tr>`;
+  }).join("");
+  const lim = rows.length ? rows[0].limit_pct : null;
+  $("#fleet-note").textContent = (v2 ? `Range = distance a drone can still fly and land with the ${lim} % reserve (4 % per metre, 4 % for takeoff and landing). `
+    : `A drone needs at least ${lim} % battery to fly. `) + "Battery and status are the values of the world file; red = cannot fly." +
+    (sim ? " Status and position: live from the simulator." : "");
 }
 // ---------------------------------------------------------------- evaluation
 let eSets = [], eWorld = "v1", eQueue = [], eTicked = [], eLoaded = false;

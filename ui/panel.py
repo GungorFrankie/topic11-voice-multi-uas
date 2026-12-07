@@ -52,6 +52,27 @@ WORLDS = {"v1": PIPE / "world.json", "v2": PIPE / "world_v2.json"}
 WORLD_NAMES = {"v1": "World 1 (default scene)", "v2": "World 2 (campus scene)"}
 SCENE = Path("simulation/ds-crazyflies-ext")
 DRONES = [f"cf{i}" for i in range(231, 239)]
+
+
+def fleet(world):
+    """One row per drone for the panel: what it can do, how much it can carry, its battery and (World 2) its range.
+    Battery and status are the values of the world file; the simulator does not model the battery."""
+    lim = world.get("limits", {})
+    v2 = "battery_use" in lim
+    if v2:
+        import geometry
+    rows = []
+    for u in world["uas"]:
+        caps = u.get("capabilities", ["carry"])
+        limit = lim.get("reserve_pct") if v2 else lim.get("min_battery_pct")
+        rows.append({"id": u["id"], "status": u.get("status", "idle"),
+                     "can": " + ".join({"carry": "carry", "inspect": "camera"}.get(c, c) for c in caps),
+                     "payload_g": u.get("payload_limit_g", 0), "battery_pct": u.get("battery_pct"),
+                     "limit_pct": limit, "low": v2 and geometry.range_m(world, u) <= 0 or
+                     (not v2 and limit is not None and u.get("battery_pct", 100) < limit),
+                     "range_m": round(geometry.range_m(world, u), 1) if v2 else None,
+                     "x": u["position"]["x"], "y": u["position"]["y"]})
+    return rows
 HOST, FIRST_PORT = "http://127.0.0.1", 5000
 SUDO_CLEAN = "cd {sim} && sudo rm -rf .runtime && mkdir .runtime"
 LOG = ROOT / "ui" / "logs" / "simulator.log"         # output of a simulator started from the panel
@@ -426,7 +447,9 @@ class Panel:
                 "job": self.job.public() if self.job else None, "evals": self.evals.status()}
 
     def world(self, name):
-        return json.loads(WORLDS[name].read_text())
+        w = json.loads(WORLDS[name].read_text())
+        w["_fleet"] = fleet(w)
+        return w
 
     def plan(self, body):
         if self.job and self.job.stage in ("llm", "compile", "flying"):

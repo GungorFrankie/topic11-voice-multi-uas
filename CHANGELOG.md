@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **"Helipad" is now "landing pad"** (supervisor feedback, 7 Dec 2026): place `landing_pad` and no-fly zone
+  `landing_pad_area` in World 2, the test sets, the examples and the map. Same position and rules; the reports of run
+  r2 still show the old name.
+- **Fleet details in the panel:** a table under the map with every drone's status, what it can do, payload, battery
+  and range (World 2); the simulator's drone tiles show the same. Map labels with two underscores are written in full.
+- **Results of run r2 in the repository:** all five reports, the README results and `docs/05_results.md`;
+  reports print "p < 0.001" instead of "p = 0.000" and name the GPU.
+- **Plan:** an LLM-based validator compared with the rule-based one (January 2027) and landing for pickup and
+  drop-off are in the plan (README, `docs/04_validators.md`).
+
 - **Repeated flights without restarting the simulator:** *After the mission: back to start* (`run_pipeline.py
   --return-home`, `planner4d.py --return-home`) plans a second flight from where the drones land back to their start
   positions, checked like the mission; *Start: where the drones are now* (`--from-sim`) plans from the positions the

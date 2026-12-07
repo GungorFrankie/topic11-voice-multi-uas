@@ -2,6 +2,43 @@
 
 Task 5 results (4D planning and flights) are in [task5_compiler/README.md](../task5_compiler/README.md#results-20-nov-2026).
 
+## Evaluation of version 1.0 (run r2, 6 Dec 2026) – the reported results
+
+qwen3:4b, temperature 0, seed 42, up to 3 correction rounds, prompts P2 (World 1) and P4 (World 2); every request
+scored, no model call failed. Run on a laptop with an NVIDIA GeForce RTX 3050 Laptop GPU (6 GB), faster than the laptop of the
+earlier runs, so the times are not comparable with the sections below. Reports: `pipeline/results/eval_eval-v1-r2.md`, `eval_eval-v2-r2.md`, `eval_eval-v2-new-r2.md`,
+`eval_eval-v2-alloc-r2.md`, `eval_eval-v2-alloc-new-r2.md`. In this run the place and the no-fly zone of World 2 were
+still called `helipad` and `helipad_area`; since 7 Dec 2026 they are `landing_pad` and `landing_pad_area` (same position,
+same rules), so the reports show the old name.
+
+| Run | Requests | LLM only | Validators k=0 | Validators k=3 | Allocator k=0 | Unsafe pass (LLM only) | False refusals (k=3) | Time mean, LLM only / k=3 |
+|---|---|---|---|---|---|---|---|---|
+| World 1 | 25 | 64 % (45–80) | 92 % (75–98) | 92 % (75–98) | – | 7/25 | 1/16 | 7 s / 13 s |
+| World 2, main set | 51 | 63 % (49–75) | 76 % (63–86) | 86 % (74–93) | 84 % (72–92) | 10/51 | 2/36 | 12 s / 20 s |
+| World 2, held-out | 17 | 71 % (47–87) | 82 % (59–94) | 94 % (73–99) | 88 % (66–97) | 3/17 | 1/11 | 13 s / 19 s |
+| World 2, main set, allocator every round | 51 | 69 %* | 82 % | 88 % (77–94) | – | 6/51 | 2/36 | 12 s / 20 s |
+| World 2, held-out, allocator every round | 17 | 76 %* | 88 % | 94 % (73–99) | – | 2/17 | 1/11 | 13 s / 23 s |
+
+\* In the allocator-every-round runs, "LLM only" means LLM + allocator without validators. With validators, no
+unsafe mission passed in any run or setting (checked by a separate script with the same limits).
+
+- **Paired tests:** World 1, LLM only → k=3: 7 better, 0 worse (exact McNemar p = 0.016). World 2 main set: 12 better,
+  0 worse (p < 0.001); validators k=0 → allocator k=0: 4 better, 0 worse (p = 0.125). Held-out: p = 0.125 and 1.0.
+- **World 1:** correction rounds change nothing (92 % at k=0, 1 and 3). The two errors left: request 6 (a possible
+  parallel request, refused after the same Q1 error in all four rounds) and request 17 ("insulin": a valid mission for a
+  parcel that does not exist).
+- **Allocation (RQ3), World 2 main set:** model (k=3) 1.07 times the best distance, best in 18 of its 32 correct missions;
+  rule "nearest suitable drone" 1.06, 18 of 36 possible requests; allocator 1.00, 28 of 28. Held-out: model 1.05
+  (6 of 11), rule 1.08 (4 of 11), allocator 1.00 (9 of 9). Each count is over that setting's own missions (not paired).
+- **Errors left in World 2 (k=3, 7 of 51):** valid but in the wrong order (9, 16: two jobs asked for at once, planned one
+  after the other; 14, 21: "then" ignored), valid but the wrong place (11: antibiotics to the hospital instead of the
+  emergency department), and two false refusals with the same error in every round (23: battery, then a missing
+  landing; 25: two parcels on one drone).
+
+## Earlier runs (development)
+
+The sections below document how the pipeline got here; the prompts and rules have changed since.
+
 ## First test of mission generation (15 November 2026)
 
 Setup: 8 test requests (`pipeline/commands.txt`), `qwen3:4b` via Ollama on a GTX 1650 Ti (4 GB), temperature 0,

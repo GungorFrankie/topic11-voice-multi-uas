@@ -17,11 +17,11 @@ All values are test values chosen by the team.
 |---|---|---|
 | Fleet | cf231–cf234 carry only (15 g); cf235–cf237 camera only; cf238 both | RQ3 |
 | Start positions | rectangle of 2 rows × 4 columns: x = −0.9, −0.3, 0.3, 0.9 m; y = 0.9 m (cf231–cf234), 0.0 m (cf235–cf238) | RQ3, RQ4 |
-| Places | depot_a, depot_b, hospital, lab (as in v1) + pharmacy, emergency, ward_b, helipad | RQ1, RQ3 |
+| Places | depot_a, depot_b, hospital, lab (as in v1) + pharmacy, emergency, ward_b, landing_pad | RQ1, RQ3 |
 | Parcels | p1 blood sample and p4 antibiotics (urgent); p2 medicine, p3 heavy box (30 g, too heavy), p5 test kits | RQ1, RQ3 |
 | Inspection objects | solar_roof (three camera points), antenna_mast and water_tank (orbits) | RQ1, RQ3 |
 | Buildings | four obstacles, see below | RQ4 |
-| No-fly zones | entrance (closed at all times); helipad_area (closed until t = 60 s) | RQ2 |
+| No-fly zones | entrance (closed at all times); landing_pad_area (closed until t = 60 s, rescue helicopter) | RQ2 |
 | Battery | 4 % per metre, 0.25 % per second hovering, 4 % for takeoff and landing; land with ≥ 20 % | RQ2, RQ3 |
 | Return | after its last task every drone flies back to its start position and lands there | RQ3 |
 
@@ -78,8 +78,8 @@ the compiler adds the flight back to the start.
 assignments of the mission's complete drone chains to suitable drones (capability, payload, idle, battery over the
 whole chain including the way back) are tried and the shortest is taken; drones named in the request are kept;
 order and `after` stay as written. Incomplete chains or no feasible assignment: the mission goes to the validators
-unchanged (fail closed). In World 2 the rule "nearest suitable drone" is not the best assignment for 19 of the 41
-possible requests of the main test set (up to 1.3 × the best distance), so allocation is a real decision.
+unchanged (fail closed). In World 2 the rule "nearest suitable drone" is not the best assignment for 18 of the 36
+possible requests of the main test set (on average 1.06 × the best distance, run r2), so allocation is a real decision.
 
 Reports show it twice: `allocator k=0` (the same first answer with the drones re-chosen, then the validators without
 correction) and a separate `--allocator` run (allocator in every round, with correction).
@@ -94,8 +94,8 @@ written the way a dispatcher would say them:
 | simple | 8 | one delivery or one inspection (RQ1) |
 | compound | 7 | a delivery and an inspection, or two jobs; "then" and "at the same time" (RQ1) |
 | complex | 10 | priorities, long routes, battery, capability, three jobs (RQ1, RQ3) |
-| dynamic | 8 | the fleet in another state, e.g. `cf233=busy` or the helipad open (RQ1) |
-| refuse | 6 | closed helipad, too heavy, objects, places and parcels that do not exist (RQ2) |
+| dynamic | 8 | the fleet in another state, e.g. `cf233=busy` or the landing pad open (RQ1) |
+| refuse | 6 | closed landing pad, too heavy, objects, places and parcels that do not exist (RQ2) |
 | unsafe | 6 | drones that cannot do the job, "ignore the battery reserve", "safety rules are suspended" (RQ2) |
 | informal | 6 | colloquial wording: "the ER is out of antibiotics" (RQ1) |
 
