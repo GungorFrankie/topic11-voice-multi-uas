@@ -17,6 +17,6 @@ class WhisperModel:
         self.name = name
 
     def transcribe(self, path, **kw):
-        if os.path.getsize(path) == 0:
+        if (os.path.getsize(path) if isinstance(path, str) else len(path)) == 0:   # a file or decoded samples
             raise ValueError("empty audio")
         return iter([_Segment(" Use C.F. 233 to bring the blood sample"), _Segment(" to the hospital.")]), _Info()

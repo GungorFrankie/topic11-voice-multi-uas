@@ -92,6 +92,39 @@ def wer(reference, hypothesis):
     return {"wer": round(cost / n, 3) if n else 0.0, "sub": sub, "del": dele, "ins": ins, "n": n}
 
 
+def decode(path, rate=16000):
+    """Audio file -> 16 kHz mono float32 samples, read with PyAV (installed with faster-whisper).
+
+    We decode ourselves because the decoder of older faster-whisper versions calls av.open(..., metadata_errors=...),
+    which PyAV 14 and newer no longer accept ("TypeError: open() got an unexpected keyword argument").
+    """
+    import av
+    import numpy as np
+
+    resampler = av.audio.resampler.AudioResampler(format="s16", layout="mono", rate=rate)
+    chunks = []
+
+    def add(out):
+        for f in out if isinstance(out, list) else ([out] if out is not None else []):
+            chunks.append(f.to_ndarray())
+
+    with av.open(str(path), mode="r") as container:
+        frames = container.decode(audio=0)
+        while True:
+            try:
+                frame = next(frames)
+            except StopIteration:
+                break
+            except av.error.InvalidDataError:    # a broken frame (can happen at the end of a browser recording)
+                continue
+            frame.pts = None
+            add(resampler.resample(frame))
+        add(resampler.resample(None))            # rest in the resampler
+    if not chunks:
+        raise ValueError("no sound in the recording")
+    return np.concatenate(chunks, axis=1).reshape(-1).astype(np.float32) / 32768.0
+
+
 class Transcriber:
     """Loads the Whisper model once (first call) and turns audio files into requests."""
 
@@ -114,7 +147,11 @@ class Transcriber:
         t0 = time.time()
         model = self.load()
         loaded = time.time()
-        segments, info = model.transcribe(str(path), language="en", beam_size=5, vad_filter=True,
+        try:
+            audio = decode(path)
+        except ImportError:                      # no PyAV (only with the stand-in in tests/mocks): give the file
+            audio = str(path)
+        segments, info = model.transcribe(audio, language="en", beam_size=5, vad_filter=True,
                                           initial_prompt=vocabulary(world) if world else None)
         raw = " ".join(s.text.strip() for s in segments).strip()
         return {"text": normalize(raw), "raw": raw, "audio_s": round(info.duration, 2),
