@@ -188,6 +188,27 @@ the scene, Ollama and 4DPlanning. Closing the window stops the panel a few secon
 Run `bash ui/install_desktop.sh` again after moving or updating the repository. How to use the panel:
 [ui/README.md](ui/README.md).
 
+## Step 10 · Speech input (Whisper, Task 6)
+
+Spoken requests are turned into text on this computer by Whisper (through `faster-whisper`). It is optional: everything
+else works without it.
+
+```bash
+sudo apt install -y python3-pip
+pip install --user faster-whisper        # Ubuntu 24.04: add --break-system-packages
+cd ~/topic11-voice-multi-uas
+python3 pipeline/speech.py --download    # loads the "small" model once (about 0.5 GB)
+```
+
+Whisper runs on the CPU by default, so the graphics card stays free for the language model. With a graphics card
+of 6 GB or more you can try `export TOPIC11_WHISPER_DEVICE=cuda` (and `TOPIC11_WHISPER_MODEL=medium` for better
+accuracy) before starting the panel.
+
+**Check:** the chip **Whisper small** at the top of the panel is green. On the Mission tab, click **Speak**, say
+"Bring the blood sample to the hospital", click **Stop**: the text appears in the request box within a few
+seconds. The first time, Chrome asks for the microphone: allow it. From a terminal: `python3 pipeline/speech.py
+recording.wav` prints the text.
+
 ---
 
 ## Troubleshooting

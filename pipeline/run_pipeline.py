@@ -2,11 +2,12 @@
 """
 run_pipeline.py - the whole chain in one command (mid-term demo):
 
-    request (typed)  ->  local LLM (Task 3)  ->  validators + correction loop (Task 4)
+    request (typed or spoken)  ->  local LLM (Task 3)  ->  validators + correction loop (Task 4)
                      ->  4D compiler with own separation check (Task 5)  ->  flight in Webots (Task 1)
 
 Every stage can stop the chain (fail closed): an invalid mission is refused by the validators,
 an unsafe plan is refused by the compiler, a drone in the wrong place is refused by the flight script.
+Spoken requests: --audio recording.webm (Whisper, Task 6) instead of the text.
 Stage times are logged to logs/pipeline_runs.csv (end-to-end latency, RQ4).
 
 Run (Ollama running; for --fly the simulator must be READY):
@@ -71,7 +72,9 @@ def world_from_sim(world, timeout=3):
 
 def main():
     ap = argparse.ArgumentParser(description="Request -> LLM -> validators -> 4D compiler -> flight.")
-    ap.add_argument("request")
+    ap.add_argument("request", nargs="?", help="the request as text (or --audio)")
+    ap.add_argument("--audio", help="spoken request: audio file, transcribed locally with Whisper (Task 6)")
+    ap.add_argument("--whisper", default=None, help="Whisper model for --audio (default: small)")
     ap.add_argument("--world", default=str(HERE / "world.json"))
     ap.add_argument("--model", default=gm.DEFAULT_MODEL)
     ap.add_argument("--correct", type=int, default=3, help="max. correction rounds (Task 4)")
@@ -83,6 +86,9 @@ def main():
     ap.add_argument("--return-home", action="store_true", help="drones fly back to their start positions and land there")
     ap.add_argument("--from-sim", action="store_true", help="plan from the drones' current positions in the simulator")
     args = ap.parse_args()
+    if bool(args.request) == bool(args.audio):
+        ap.error("give the request as text or as --audio FILE (one of the two)")
+    t_speech = time.time()
 
     comp = find_compiler(args.compiler)
     sys.path.insert(0, str(comp))
@@ -100,8 +106,21 @@ def main():
         requests.get(f"{gm.OLLAMA}/api/version", timeout=3)
     except requests.RequestException:
         sys.exit("Ollama is not running. Start it with:  ollama serve   (in another terminal)")
-    row = {"time": datetime.now().strftime("%Y%m%d_%H%M%S"), "request": args.request, "sep_m": args.sep}
     t_all = time.time()
+    if args.audio:                                   # ---- stage 0: speech to text (Task 6)
+        import speech
+        print(f"\n[0] Speech to text (Whisper {args.whisper or speech.DEFAULT_MODEL}, on this computer)")
+        try:
+            heard = speech.Transcriber(args.whisper or speech.DEFAULT_MODEL).transcribe(args.audio, world)
+        except RuntimeError as e:
+            sys.exit(str(e))
+        args.request = heard["text"]
+        t_all = t_speech                             # end-to-end latency starts with the spoken request
+        print(f"    heard: \"{args.request}\"  ({heard['seconds']} s for {heard['audio_s']} s of audio"
+              + (f"; model loaded in {heard['load_s']} s" if heard["load_s"] > 1 else "") + ")")
+        if not args.request:
+            sys.exit("Nothing was heard in the recording.")
+    row = {"time": datetime.now().strftime("%Y%m%d_%H%M%S"), "request": args.request, "sep_m": args.sep}
 
     # ---- stage 1+2: LLM writes the mission, validators check it, errors go back (fail closed)
     print(f"\n[1-2] LLM + validators (max. {args.correct} correction rounds)")

@@ -47,6 +47,7 @@ from validators import validate                     # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from evals import EvalRunner                       # noqa: E402  (Evaluation tab)
 import evals as evals_mod                         # noqa: E402  (export / import)
+from voice import Voice                           # noqa: E402  (Task 6: microphone and Speech tab)
 
 WORLDS = {"v1": PIPE / "world.json", "v2": PIPE / "world_v2.json"}
 WORLD_NAMES = {"v1": "World 1 (default scene)", "v2": "World 2 (campus scene)"}
@@ -425,7 +426,7 @@ class Panel:
     def __init__(self, args):
         self.sim, self.args = Simulator(args.sim), args
         self.job, self.n, self.ollama, self.ollama_t = None, 0, False, 0
-        self.evals, self.server = EvalRunner(), None
+        self.evals, self.server, self.voice = EvalRunner(), None, Voice()
         # closing the window stops the panel (--exit-when-closed, used by the desktop icon): every open page polls
         # /api/state with its own id and says goodbye when it is closed; a reload brings a new id within a second
         self.pages, self.pages_lock, self.page_ever = {}, threading.Lock(), False
@@ -444,7 +445,7 @@ class Panel:
     def state(self):
         return {"sim": self.sim.state(), "ollama": self.ollama_ok(), "model": gm.DEFAULT_MODEL,
                 "planner": str(Path(self.args.planner).expanduser()), "planner_found": Path(self.args.planner).expanduser().exists(),
-                "job": self.job.public() if self.job else None, "evals": self.evals.status()}
+                "job": self.job.public() if self.job else None, "evals": self.evals.status(), "voice": self.voice.status()}
 
     def world(self, name):
         w = json.loads(WORLDS[name].read_text())
@@ -593,6 +594,16 @@ def make_handler(panel):
                 except (FileNotFoundError, ValueError) as e:
                     return self.send({"error": str(e)}, 400)
                 return self.send(data, ctype=ctype, filename=fname)
+            if path in ("/api/speech/info", "/api/speech/audio"):
+                from urllib.parse import parse_qs, urlparse
+                q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+                try:
+                    if path == "/api/speech/info":
+                        return self.send(panel.voice.sets_info(q.get("set", "v1"), q.get("speaker", "")))
+                    data, ctype = panel.voice.audio(q.get("set", "v1"), q.get("speaker", ""), int(q.get("n", 0)))
+                    return self.send(data, ctype=ctype)
+                except (ValueError, FileNotFoundError) as e:
+                    return self.send({"error": str(e)}, 400)
             if path == "/api/plan.png" and panel.job and panel.job.plan_file:
                 png = panel.job.plan_file.with_name("trajectories.png")
                 if png.exists():
@@ -614,6 +625,23 @@ def make_handler(panel):
                 return self.send({"ok": True, "message": f"Imported {len(r['reports'])} report(s), {r['added']} file(s) in all"
                                   + (f"; {r['existing']} already here (kept)" if r["existing"] else "")
                                   + (f"; {r['ignored']} other file(s) ignored" if r["ignored"] else "") + ".", **r})
+            if self.path.startswith("/api/speech/"):     # body = the audio itself
+                from urllib.parse import parse_qs, urlparse
+                route = urlparse(self.path).path
+                q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+                data, ctype = self.rfile.read(n), self.headers.get("Content-Type", "")
+                try:
+                    if route == "/api/speech/transcribe":
+                        r = panel.voice.transcribe(data, ctype, q.get("world", "v1"), q.get("set"), int(q.get("n") or 0))
+                        return self.send({"ok": True, **r})
+                    if route == "/api/speech/save":
+                        return self.send({"ok": True, **panel.voice.save(q.get("set", "v1"), q.get("speaker", ""),
+                                                                         int(q.get("n") or 0), data, ctype)})
+                except (ValueError, RuntimeError) as e:
+                    return self.send({"ok": False, "message": str(e)})
+                except Exception as e:                   # e.g. audio that cannot be decoded
+                    return self.send({"ok": False, "message": f"{type(e).__name__}: {e}"})
+                return self.send({"error": "not found"}, 404)
             body = json.loads(self.rfile.read(n) or b"{}")
             routes = {"/api/sim/start": lambda: panel.sim.start(body.get("world", "v1"), bool(body.get("headless")),
                                                                 bool(body.get("force"))),

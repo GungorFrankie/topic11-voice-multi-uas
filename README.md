@@ -16,7 +16,7 @@ mission compiler turns it into time-separated (4D) flight paths. Speech input fo
 ```
  spoken request ─► speech-to-text ─► local LLM ─► Mission JSON ─► validators ─► 4D compiler ─► Webots
    (Task 6,                          (Task 3)      (Task 2)        (Task 4)      (Task 5)      (Task 1)
-    planned)                            ▲                              │
+    Whisper)                            ▲                              │
                                         └── error feedback, up to 3 rounds, otherwise refused
                                                      Task 7: evaluation of the whole chain
 ```
@@ -49,6 +49,7 @@ troubleshooting table, is **[SETUP.md](SETUP.md)**. In short:
 | 7 | 4D planner | `bash scripts/install_4dplanning.sh` |
 | 8 | Check everything | `bash scripts/check_setup.sh` |
 | 9 | **Desktop icon** | `bash ui/install_desktop.sh` |
+| 10 | Speech input (optional) | `sudo apt install -y python3-pip`, `pip install --user faster-whisper` and `python3 pipeline/speech.py --download` |
 
 Step 9 puts **Topic 11 Mission Planner** on the desktop (on Windows also in the Start menu). A double-click starts
 everything that is needed in the background and opens the control panel in its own window.
@@ -58,14 +59,16 @@ the model in [`tests/mocks/`](tests/mocks/) run on any computer, without GPU.
 
 ## Using it
 
-**Control panel** (desktop icon, or `python3 ui/panel.py` and http://localhost:8600), three tabs:
+**Control panel** (desktop icon, or `python3 ui/panel.py` and http://localhost:8600), four tabs:
 
 - **Simulator:** choose World 1 or the World 2 campus, start and stop Webots (optionally without the 3D window),
   see all eight drones.
 - **Mission:** type a request, follow the model's answers and the validator messages round by round, see the
   mission and the 4D plan, play the plan on a map, fly it in Webots with live positions. Under the map, the fleet
-  table shows every drone's status, what it can do (carry, camera), payload, battery and range.
+  table shows every drone's status, what it can do (carry, camera), payload, battery and range. **Speak** records
+  the request from the microphone; Whisper writes it into the box on this computer, and you check it before planning.
 - **Evaluation:** queue evaluation runs, follow their progress, read the reports and compare two side by side.
+- **Speech:** record the test requests one by one (per speaker) for the spoken-vs.-typed evaluation (RQ1).
 
 Details: [ui/README.md](ui/README.md).
 
@@ -133,7 +136,7 @@ All settings in a row are read from the same model answers (paired). "Unsafe" me
 
 Limits: small test sets written by the team, a single model and seed, a small world (4 m × 4 m, eight nano drones),
 because the simulation runs slower than real time on one laptop GPU, simplified Webots motion instead of the real
-firmware, battery values from the world file instead of the simulator, and no speech input yet. All flights are in simulation; the results
+firmware, battery values from the world file instead of the simulator, and no speech results yet. All flights are in simulation; the results
 say nothing yet about the safety of real flights.
 
 ## Status (7 December 2026)
@@ -145,7 +148,7 @@ say nothing yet about the safety of real flights.
 | 3 Local LLM | Done: `qwen3:4b` via Ollama, prompts P1–P4; [docs/03_llm_generation.md](docs/03_llm_generation.md) |
 | 4 Validators and correction | Done: 11 rules in five groups (World 1) plus 4 for World 2, correction loop, fail closed; [docs/04_validators.md](docs/04_validators.md) |
 | 5 Mission compiler (4D) | Done: 4DPlanning plus our own separation check; World 1 flown in Webots; World 2 adds inspections, buildings, no-fly zones and return to start, with its campus scene in Webots; [task5_compiler/](task5_compiler/README.md) |
-| 6 Speech-to-text | Planned for January 2027 |
+| 6 Speech-to-text | Built: local Whisper (`small`) in the panel (**Speak**) and on the command line (`run_pipeline.py --audio`), drone names normalised, Speech tab for recordings, `speech_eval.py` for word error rate and spoken vs. typed; [docs/07_speech.md](docs/07_speech.md). Open: recordings of the team and the evaluation |
 | 7 Evaluation | World 1 and World 2 evaluated with version 1.0 (run r2, all requests scored). Open: number of drones (RQ4), flight success over a subset, spoken requests, rule-based vs. LLM-based validator |
 
 | Deliverable | Status |
@@ -197,7 +200,7 @@ presentations/      slides
 | Page | Content |
 |---|---|
 | [SETUP.md](SETUP.md) | Installation step by step, first runs, troubleshooting |
-| [ui/README.md](ui/README.md) | Control panel and desktop icon |
+| [ui/README.md](ui/README.md) | Control panel, desktop icon and Speech tab |
 | [docs/01_setup.md](docs/01_setup.md) | Simulator interfaces and behaviour we found (Task 1) |
 | [docs/02_mission_language.md](docs/02_mission_language.md) | Mission JSON, world model, examples (Task 2) |
 | [docs/03_llm_generation.md](docs/03_llm_generation.md) | Prompts, model settings, logging (Task 3) |
@@ -205,6 +208,7 @@ presentations/      slides
 | [task5_compiler/README.md](task5_compiler/README.md) | 4D compiler, 4DPlanning findings, flights (Task 5) |
 | [docs/05_results.md](docs/05_results.md) | Results and evaluation method (Task 7) |
 | [docs/06_world_v2.md](docs/06_world_v2.md) | World 2: hospital campus |
+| [docs/07_speech.md](docs/07_speech.md) | Speech input (Whisper) and its evaluation |
 | [docs/references.md](docs/references.md) | Literature and software |
 | [docs/simulator_clean_install.md](docs/simulator_clean_install.md) | Reinstalling or updating the simulator copy |
 

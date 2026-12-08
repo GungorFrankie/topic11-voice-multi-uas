@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Speech input (Task 6):** spoken requests are turned into text locally with Whisper (`faster-whisper`, model
+  `small`, CPU by default). Drone names that Whisper writes in other ways become `cf233` etc.; the world's names are
+  given to Whisper as a hint. Panel: **Speak** button on the Mission tab (the text is shown before anything is
+  planned) and a **Speech** tab to record the test requests per speaker. Command line: `run_pipeline.py --audio`,
+  `speech.py`. Evaluation: `speech_eval.py` (word error rate, spoken vs. typed on the same requests, paired).
+  SETUP.md step 10; `docs/07_speech.md`; a stand-in for tests without a microphone in `tests/mocks/faster_whisper/`.
 - **"Helipad" is now "landing pad"** (supervisor feedback, 7 Dec 2026): place `landing_pad` and no-fly zone
   `landing_pad_area` in World 2, the test sets, the examples and the map. Same position and rules; the reports of run
   r2 still show the old name.

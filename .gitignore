@@ -22,3 +22,5 @@ task5_compiler/work/
 Thumbs.db
 ~$*.pptx
 ui/logs/
+# voice recordings stay on the computer (speech_eval.py writes the report to pipeline/results/)
+pipeline/speech/

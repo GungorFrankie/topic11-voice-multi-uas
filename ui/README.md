@@ -62,7 +62,9 @@ panel keeps running and can be stopped later from the panel or from its terminal
 
 ## Mission tab
 
-1. Choose the world and type a request (or click an example).
+1. Choose the world and type a request (or click an example), or click **Speak**, say the request and click **Stop**:
+   Whisper writes it into the box on this computer (Chrome asks once for the microphone). Check the text before
+   planning; nothing is planned from speech without it being shown first.
 2. Options: correction rounds (0, 1, 3), drone choice by the LLM or by code (allocator, World 2 only), required
    separation, paths by 4DPlanning or straight lines, and two options for flying again without restarting Webots:
    - **Start:** *start positions* (from the world file) or *where the drones are now*: positions from the simulator;
@@ -116,3 +118,17 @@ Everything is logged as on the command line: `pipeline/logs/llm_runs.csv`, `pipe
 
 Planned for January (Task 6): a microphone button in the Mission tab (recorded in the browser, transcribed with
 Whisper on the processor) and a Speech tab that records spoken test requests for the spoken-vs-typed evaluation.
+
+## Speech tab (Task 6)
+
+Records the test requests for the spoken-vs.-typed evaluation (RQ1), one speaker at a time.
+
+1. Enter your name (letters, digits, `-`, `_`) and choose the test set: World 1 (25), World 2 main set (51) or
+   held-out set (17).
+2. The request is shown in large letters. **Record**, read it as you would say it, **Stop**. **Play** to listen,
+   **Check with Whisper** to see what Whisper hears and the word error rate, **Save** to keep it and go to the next
+   request. A new take replaces the old one; the numbered buttons show what is recorded and jump to a request.
+3. Recordings are saved as `pipeline/speech/<set>/<speaker>/<NN>.webm` (NN = number in the test set). They stay
+   on this computer: the folder is not committed.
+4. Evaluate from a terminal, with Ollama running: `cd pipeline && python3 speech_eval.py --set v1`. See
+   [docs/07_speech.md](../docs/07_speech.md).
