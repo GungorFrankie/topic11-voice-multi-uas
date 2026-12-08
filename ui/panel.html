@@ -46,8 +46,9 @@ textarea{width:100%;min-height:64px;font:inherit;padding:8px 10px;border:1px sol
 .msg{padding:8px 11px;border-radius:8px;margin:10px 0 0;white-space:pre-wrap;font-size:13px}
 .msg.info{background:var(--soft)}.msg.ok{background:var(--okbg);color:#0d5233}.msg.warn{background:var(--warnbg);color:#6b3f00}.msg.bad{background:var(--badbg);color:#7d1129}
 .msg:empty{display:none}
-.btn.mic::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#d20f41;margin-right:7px;vertical-align:0}
-.btn.mic.rec{background:#d20f41;border-color:#d20f41;color:#fff}.btn.mic.rec::before{background:#fff;border-radius:2px}
+.btn.mic::before{content:"";display:inline-block;width:16px;height:16px;margin-right:6px;vertical-align:-3px;background:#d20f41;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='2.5' width='6' height='11.5' rx='3'/%3E%3Cpath d='M5.5 10.5a6.5 6.5 0 0 0 13 0'/%3E%3Cpath d='M12 17v4.5M8.5 21.5h7'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='2.5' width='6' height='11.5' rx='3'/%3E%3Cpath d='M5.5 10.5a6.5 6.5 0 0 0 13 0'/%3E%3Cpath d='M12 17v4.5M8.5 21.5h7'/%3E%3C/svg%3E") center/contain no-repeat}
+.btn.mic.rec{background:#d20f41;border-color:#d20f41;color:#fff}.btn.mic.rec::before{background:#fff;animation:micpulse 1s ease-in-out infinite}
+@keyframes micpulse{50%{opacity:.35}}
 .vcard{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:10px;background:#fafbff}
 .vreq{font-size:20px;font-weight:650;margin:6px 0 2px;line-height:1.35}
 .vgrid{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}
@@ -153,7 +154,7 @@ main.wide{grid-template-columns:1fr} main.wide .mapcard{display:none}
     <textarea id="m-req" placeholder="Type or speak what the dispatcher says, e.g. “Bring the blood sample to the hospital, then the medicine to the lab.”"></textarea>
     <div class="row" style="margin-top:6px">
       <button class="btn mic" id="b-mic">Speak</button>
-      <span class="small muted" id="m-mic-msg">Speak the request; Whisper writes it into the box on this computer. Check the text, then plan.</span>
+      <span class="small muted" id="m-mic-msg">Speak the request, then Stop: Whisper writes it down on this computer and the mission is planned right away.</span>
     </div>
 
     <div class="row" style="margin-top:10px">
@@ -252,7 +253,6 @@ main.wide{grid-template-columns:1fr} main.wide .mapcard{display:none}
         <button class="btn mic" id="v-rec">Record</button>
         <button class="btn" id="v-play" disabled>Play</button>
         <button class="btn go" id="v-save" disabled>Save</button>
-        <button class="btn" id="v-check" disabled>Check with Whisper</button>
         <button class="btn" id="v-next">Next →</button>
       </div>
       <div class="msg info" id="v-msg"></div>
@@ -464,7 +464,12 @@ $("#b-mic").onclick = async () => {
       const r = await postAudio(`/api/speech/transcribe?world=${mWorld}`, blob);
       if (!r.ok) msg.textContent = "Not understood: " + r.message;
       else if (!r.text) msg.textContent = "Nothing was heard. Try again, a little closer to the microphone.";
-      else { $("#m-req").value = r.text; msg.textContent = `Heard in ${heardNote(r)}. Check the text, then Plan mission.`; }
+      else {
+        $("#m-req").value = r.text;
+        msg.textContent = `Heard: “${r.text}” · ${heardNote(r)}`;
+        if ($("#b-plan").disabled) msg.textContent += " · a mission is still being planned; click Plan mission when it is done.";
+        else await $("#b-plan").onclick();
+      }
     } catch(e){ msg.textContent = "Transcription failed: " + e.message; }
     b.disabled = false; return;
   }
@@ -498,7 +503,7 @@ function showSpeech(){
   $("#v-req").textContent = t.request;
   $("#v-state").textContent = t.state ? `Fleet state for this request: ${t.state}` : "";
   $("#v-progress").textContent = V.speaker ? `${V.recorded.length} of ${V.tests.length} recorded by ${V.speaker}` : "enter your name first";
-  $("#v-play").disabled = !done; $("#v-save").disabled = true; $("#v-check").disabled = true;
+  $("#v-play").disabled = !done; $("#v-save").disabled = true;
   $("#v-rec").disabled = !V.speaker; $("#v-prev").disabled = V.i === 0; $("#v-next").disabled = V.i >= V.tests.length - 1;
   $("#v-grid").innerHTML = V.tests.map((x, k) =>
     `<button class="${V.recorded.includes(x.n) ? "done" : ""} ${k === V.i ? "cur" : ""}" data-k="${k}" title="${esc(x.category)}: ${esc(x.request)}">${x.n}</button>`).join("");
@@ -511,9 +516,11 @@ $("#v-next").onclick = () => { if (V.i < V.tests.length - 1 && !recording()) { V
 $("#v-rec").onclick = async () => {
   const b = $("#v-rec");
   if (recording()) {
-    V.blob = await recStop(); b.classList.remove("rec"); b.textContent = "Record again";
-    $("#v-play").disabled = false; $("#v-save").disabled = false; $("#v-check").disabled = !S?.voice?.installed;
-    vmsg("Recorded. Play it to check, then Save.");
+    const blob = V.blob = await recStop(); b.classList.remove("rec"); b.textContent = "Record again";
+    $("#v-play").disabled = false; $("#v-save").disabled = false;
+    if (!S?.voice?.installed) return vmsg("Recorded. Play it to check, then Save. (Whisper is not installed, so no text.)");
+    vmsg("Recorded. Whisper is writing down what you said … (you can Save already)");
+    whisperText(blob, V.tests[V.i]);
     return;
   }
   if (!V.speaker) return vmsg("Enter your name first (letters, digits, - and _).", "warn");
@@ -536,16 +543,17 @@ $("#v-save").onclick = async () => {
   if (V.i < V.tests.length - 1) V.i++;
   showSpeech(); vmsg(`Saved as ${r.saved}. Next request:`, "ok");
 };
-$("#v-check").onclick = async () => {
-  const t = V.tests[V.i]; if (!V.blob) return;
-  $("#v-check").disabled = true; vmsg("Whisper is writing down what you said …");
+// what Whisper hears in the take just recorded, with the word error rate against the written request
+async function whisperText(blob, t){
+  const still = () => V.blob === blob && V.tests[V.i] === t;     // not shown if the dispatcher moved on
   try {
-    const r = await postAudio(`/api/speech/transcribe?set=${V.set}&n=${t.n}`, V.blob);
-    if (!r.ok) vmsg("Not understood: " + r.message, "warn");
-    else vmsg(`Whisper heard: “${r.text}”\nWord error rate ${(100 * r.wer).toFixed(0)} % · ${heardNote(r)}`, r.wer <= 0.1 ? "ok" : "warn");
-  } catch(e){ vmsg("Transcription failed: " + e.message, "warn"); }
-  $("#v-check").disabled = false;
-};
+    const r = await postAudio(`/api/speech/transcribe?set=${V.set}&n=${t.n}`, blob);
+    if (!still()) return;
+    if (!r.ok) vmsg("Whisper: not understood (" + r.message + "). Play it to check, then Save or record again.", "warn");
+    else vmsg(`Whisper heard: “${r.text}”\nWord error rate ${(100 * r.wer).toFixed(0)} % · ${heardNote(r)}\nSave to keep it, or record again.`,
+              r.wer <= 0.1 ? "ok" : "warn");
+  } catch(e){ if (still()) vmsg("Whisper failed: " + e.message, "warn"); }
+}
 
 // ---------------------------------------------------------------- state
 async function refresh(){
@@ -817,8 +825,10 @@ $("#b-estart").onclick = async () => {
 $("#b-estop").onclick = async () => { const r = await api("/api/evals/stop", {}); setMsg($("#e-msg"), r.message, r.ok ? "warn" : "bad"); };
 $("#b-quit").onclick = async () => {
   const r = await api("/api/quit", {});
-  if (r.ok) document.body.innerHTML = `<div style="padding:40px;font:16px system-ui">${esc(r.message)}</div>`;
-  else alertMsg(r.message);
+  if (!r.ok) return alertMsg(r.message);
+  window.close();                                   // works in the app window of the desktop icon
+  setTimeout(() => document.body.innerHTML =        // a normal browser tab may refuse to close
+    `<div style="padding:40px;font:16px system-ui">${esc(r.message)} You can close this tab.</div>`, 300);
 };
 function alertMsg(t){ const m = document.querySelector("#tab-eval:not(.hidden) #e-msg") || $("#m-msg"); setMsg(m, t, "bad"); }
 function fmtDur(s){ if (s == null) return "–"; const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h ? `${h} h ${m} min` : `${m} min`; }

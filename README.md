@@ -66,7 +66,7 @@ the model in [`tests/mocks/`](tests/mocks/) run on any computer, without GPU.
 - **Mission:** type a request, follow the model's answers and the validator messages round by round, see the
   mission and the 4D plan, play the plan on a map, fly it in Webots with live positions. Under the map, the fleet
   table shows every drone's status, what it can do (carry, camera), payload, battery and range. **Speak** records
-  the request from the microphone; Whisper writes it into the box on this computer, and you check it before planning.
+  the request from the microphone; Whisper writes it down on this computer and the mission is planned right away.
 - **Evaluation:** queue evaluation runs, follow their progress, read the reports and compare two side by side.
 - **Speech:** record the test requests one by one (per speaker) for the spoken-vs.-typed evaluation (RQ1).
 

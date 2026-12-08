@@ -1,10 +1,11 @@
 # Speech input (Task 6)
 
 The dispatcher can speak the request instead of typing it. The speech is turned into text on this computer, the
-text is shown to the dispatcher, and from there the pipeline is the same as for a typed request.
+text is planned right away and shown to the dispatcher, and from there the pipeline is the same as for a typed
+request.
 
 ```
- microphone ─► Whisper (local) ─► text in the request box ─► the dispatcher checks it ─► LLM ─► validators ─► …
+ microphone ─► Whisper (local) ─► text (shown in the request box) ─► LLM ─► validators ─► …
 ```
 
 ## Design
@@ -16,16 +17,16 @@ text is shown to the dispatcher, and from there the pipeline is the same as for 
 | Language | English (`language="en"`) | The test sets are in English; it avoids a wrong language guess on short clips |
 | Vocabulary hint | The world's drone names, places, parcels and objects as Whisper's *initial prompt* | Names like *cf233*, *depot B* or *landing pad* are rare words; the hint makes them likely |
 | Drone names | "C.F. 233", "CF-233", "see eff two three three", "CF two thirty-three" → `cf233` (`speech.normalize`) | The validators know only `cf233`; anything else would be an unknown drone |
-| Check by the dispatcher | The text goes into the request box, it is not planned at once | A misheard word is seen before anything is planned |
-| Recording in the browser | `MediaRecorder` (WebM/Opus), at most 30 s; decoded by `faster-whisper` itself | No extra audio software; the panel window already has the microphone |
+| After the recording | The text is planned at once and shown in the request box | Speaking is the whole request, as a dispatcher would expect; a misheard request can still only lead to a refusal or a validated mission, and the plan is only previewed until **Fly** is clicked |
+| Recording in the browser | `MediaRecorder` (WebM/Opus), at most 30 s; decoded with PyAV (`speech.decode`) | No extra audio software; the panel window already has the microphone |
 
 Everything else is unchanged: a misheard request can only lead to a refusal or to a mission that passes the same
 validators and the same 4D compiler as a typed one.
 
 ## Using it
 
-- **Panel, Mission tab:** **Speak** → say the request → **Stop**. The text and the time Whisper needed appear under
-  the box.
+- **Panel, Mission tab:** **Speak** → say the request → **Stop**. The mission is planned right away; the text goes
+  into the box and, with the time Whisper needed, next to the button.
 - **Command line:** `python3 pipeline/run_pipeline.py --audio request.webm` (all other options as for text);
   `python3 pipeline/speech.py request.webm` only prints the text. The end-to-end latency then starts with the
   recording.

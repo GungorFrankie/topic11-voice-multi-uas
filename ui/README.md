@@ -21,9 +21,11 @@ bash ui/install_desktop.sh
 
 A double-click starts the panel in the background with `ui/start_panel.sh` (and Ollama, if it is not running), then
 opens the window. When the panel is already running, it only opens the window. **Closing the window stops the panel**
-a few seconds later, like the **Quit** button in the header. Neither stops it while an evaluation, a flight or a
-simulator started from the panel is still running, because on Windows WSL can stop them once the panel is gone: the
-panel then stops by itself when that work has ended and no window is open. Reloading the page or closing one of two
+a few seconds later, but not while an evaluation, a flight or a simulator started from the panel is still running,
+because on Windows WSL can stop them once the panel is gone: the panel then stops by itself when that work has ended
+and no window is open. The **Quit** button in the header closes the window at once, stops a flight and a simulator
+started from the panel, and stops the panel when they have stopped; an evaluation goes on and the panel stops when
+it is done. Reloading the page or closing one of two
 windows does not stop it. A panel started from a terminal (`python3 ui/panel.py`) keeps running until Ctrl+C or Quit;
 add `--exit-when-closed` to get the same behaviour as the icon. The panel's output goes to `ui/logs/panel.log`. If the panel does not answer within 45 s, the icon shows the
 end of that log; on Windows the launcher also writes `%LOCALAPPDATA%\Topic11Panel\launch.log`. To see an error
@@ -63,8 +65,8 @@ panel keeps running and can be stopped later from the panel or from its terminal
 ## Mission tab
 
 1. Choose the world and type a request (or click an example), or click **Speak**, say the request and click **Stop**:
-   Whisper writes it into the box on this computer (Chrome asks once for the microphone). Check the text before
-   planning; nothing is planned from speech without it being shown first.
+   Whisper writes it down on this computer (Chrome asks once for the microphone) and the mission is planned right
+   away. The text is shown in the box and next to the button.
 2. Options: correction rounds (0, 1, 3), drone choice by the LLM or by code (allocator, World 2 only), required
    separation, paths by 4DPlanning or straight lines, and two options for flying again without restarting Webots:
    - **Start:** *start positions* (from the world file) or *where the drones are now*: positions from the simulator;
@@ -125,8 +127,8 @@ Records the test requests for the spoken-vs.-typed evaluation (RQ1), one speaker
 
 1. Enter your name (letters, digits, `-`, `_`) and choose the test set: World 1 (25), World 2 main set (51) or
    held-out set (17).
-2. The request is shown in large letters. **Record**, read it as you would say it, **Stop**. **Play** to listen,
-   **Check with Whisper** to see what Whisper hears and the word error rate, **Save** to keep it and go to the next
+2. The request is shown in large letters. **Record**, read it as you would say it, **Stop**. Whisper then shows what it
+   heard and the word error rate. **Play** to listen, **Save** to keep it and go to the next
    request. A new take replaces the old one; the numbered buttons show what is recorded and jump to a request.
 3. Recordings are saved as `pipeline/speech/<set>/<speaker>/<NN>.webm` (NN = number in the test set). They stay
    on this computer: the folder is not committed.

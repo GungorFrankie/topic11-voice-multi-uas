@@ -9,7 +9,11 @@
   `speech.py`. Evaluation: `speech_eval.py` (word error rate, spoken vs. typed on the same requests, paired).
   SETUP.md step 10; `docs/07_speech.md`; a stand-in for tests without a microphone in `tests/mocks/faster_whisper/`.
   The audio is decoded by `speech.decode` (PyAV), so faster-whisper versions that call `av.open(metadata_errors=...)`
-  also work with PyAV 14 and newer.
+  also work with PyAV 14 and newer. After **Stop** the mission is planned right away (the text is shown for
+  information); the Speak and Record buttons show a microphone; the Speech tab shows what Whisper heard after every
+  recording, with the word error rate.
+- **Quit closes the window at once:** no message page. A flight and a simulator started from the panel are stopped;
+  an evaluation goes on and the panel stops when it is done.
 - **"Helipad" is now "landing pad"** (supervisor feedback, 7 Dec 2026): place `landing_pad` and no-fly zone
   `landing_pad_area` in World 2, the test sets, the examples and the map. Same position and rules; the reports of run
   r2 still show the old name.

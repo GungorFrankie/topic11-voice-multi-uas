@@ -525,13 +525,24 @@ class Panel:
                 print(f"page watchdog: {e}", file=sys.stderr, flush=True)
 
     def quit(self):
-        """Stop the panel server. Refused while something the panel started still runs: when the panel's WSL
-        session ends, WSL may shut down and stop that work too."""
-        busy = self._busy()
-        if busy:
-            return False, busy
-        threading.Timer(0.5, self.server.shutdown).start()
-        return True, "Panel closed. You can close this window; the desktop icon starts it again."
+        """Quit button: the window closes at once. A flight and a simulator started from the panel are stopped; the
+        server ends as soon as they have stopped. An evaluation goes on in the background and the server ends when it
+        is done (on Windows, WSL could stop it if the panel were gone)."""
+        if self.job and self.job.fly_proc and self.job.fly_proc.poll() is None:
+            self.job.abort()
+        if self.sim.proc and self.sim.proc.poll() is None:
+            self.sim.stop()
+        threading.Thread(target=self._quit_when_idle, daemon=True).start()
+        if self.evals.running():
+            return True, "The window closes; the evaluation goes on and the panel stops when it is done."
+        return True, "Panel closed."
+
+    def _quit_when_idle(self):
+        while self._busy():
+            time.sleep(2)
+        if self.server:
+            time.sleep(0.5)                              # let the answer to /api/quit go out first
+            self.server.shutdown()
 
     def fly(self):
         j, s = self.job, self.sim.state()
