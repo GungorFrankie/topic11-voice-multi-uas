@@ -12,6 +12,9 @@
   also work with PyAV 14 and newer. After **Stop** the mission is planned right away (the text is shown for
   information); the Speak and Record buttons show a microphone; the Speech tab shows what Whisper heard after every
   recording, with the word error rate.
+- **Stop planning** (Mission tab): stops a request while the model or the compiler is working; the panel asks
+  Ollama in streaming mode so that closing the connection stops the model (same answer as before: same seed and
+  temperature; the command line and the evaluations are unchanged). A new spoken request replaces one being planned.
 - **Quit closes the window at once:** no message page. A flight and a simulator started from the panel are stopped;
   an evaluation goes on and the panel stops when it is done.
 - **"Helipad" is now "landing pad"** (supervisor feedback, 7 Dec 2026): place `landing_pad` and no-fly zone

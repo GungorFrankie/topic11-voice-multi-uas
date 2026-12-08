@@ -173,6 +173,7 @@ main.wide{grid-template-columns:1fr} main.wide .mapcard{display:none}
     </div>
     <div class="row" style="margin-top:12px">
       <button class="btn primary" id="b-plan">Plan mission</button>
+      <button class="btn danger hidden" id="b-pstop">Stop planning</button>
       <button class="btn go" id="b-fly" disabled>Fly in Webots</button>
       <button class="btn danger hidden" id="b-abort">Stop flight</button>
       <span class="small muted" id="m-flyhint"></span>
@@ -407,6 +408,7 @@ $("#b-fly").onclick = async () => {
   if (!r.ok) setMsg($("#m-msg"), r.message, "bad");
   refresh();
 };
+$("#b-pstop").onclick = async () => { const r = await api("/api/plan/stop", {}); if (!r.ok) setMsg($("#m-msg"), r.message, "bad"); refresh(); };
 $("#b-abort").onclick = async () => { const r = await api("/api/abort", {}); setMsg($("#m-msg"), r.message, r.ok ? "warn" : "bad"); };
 async function simStart(force){
   const r = await api("/api/sim/start", {world:sWorld, headless:$("#s-headless").checked, force});
@@ -467,7 +469,8 @@ $("#b-mic").onclick = async () => {
       else {
         $("#m-req").value = r.text;
         msg.textContent = `Heard: “${r.text}” · ${heardNote(r)}`;
-        if ($("#b-plan").disabled) msg.textContent += " · a mission is still being planned; click Plan mission when it is done.";
+        if (S?.job && ["llm","compile"].includes(S.job.stage)) await api("/api/plan/stop", {});   // the new request replaces it
+        if (S?.job?.stage === "flying") msg.textContent += " · a flight is running; click Plan mission when it has landed.";
         else await $("#b-plan").onclick();
       }
     } catch(e){ msg.textContent = "Transcription failed: " + e.message; }
@@ -603,6 +606,7 @@ function stepState(job){
   const st = {llm:"", val:"", comp:"", fly:""};
   if (!job) return st;
   const g = job.stage, rounds = job.rounds || [];
+  if (g === "stopped") return st;
   if (g === "llm") { st.llm = "active"; st.val = rounds.length ? "active" : ""; }
   else if (g === "error" && !job.result) st.llm = "fail";
   else { st.llm = "done"; st.val = job.result && job.result.outcome.startsWith("valid") ? "done" : "fail"; }
@@ -621,12 +625,13 @@ function renderJob(job){
   $("#b-plan").disabled = busy;
   $("#b-fly").disabled = !(canFly && sim.ready && sim.scene === job.opts.world);
   $("#b-abort").classList.toggle("hidden", !(job && job.fly.running));
+  $("#b-pstop").classList.toggle("hidden", !(job && ["llm","compile"].includes(job.stage)));
   $("#m-flyhint").textContent = canFly && !sim.ready ? "Start the simulator to fly." :
     canFly && sim.scene !== job.opts.world ? `The simulator shows ${NAMES[sim.scene] || sim.scene}; the plan is for ${NAMES[job.opts.world]}.` : "";
   if (!job) return;
   $("#m-out").classList.remove("hidden");
   if (job.n !== lastJobN) { lastJobN = job.n; if (job.opts.world !== mWorld) chooseMissionWorld(job.opts.world); $("#m-req").value = job.opts.request; }
-  const kind = {error:"bad", refused:"warn", flight_failed:"bad", flown:"ok", planned:"ok"}[job.stage] || "info";
+  const kind = {error:"bad", refused:"warn", stopped:"warn", flight_failed:"bad", flown:"ok", planned:"ok"}[job.stage] || "info";
   setMsg($("#m-msg"), job.message + (["llm","compile"].includes(job.stage) ? `  (${job.elapsed} s)` : "")
          + (job.opts.fleet ? `  · Fleet from the simulator: ${job.opts.fleet}` : ""), kind);
   const st = stepState(job);

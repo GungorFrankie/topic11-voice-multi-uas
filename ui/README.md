@@ -77,7 +77,9 @@ panel keeps running and can be stopped later from the panel or from its terminal
      always end at the start positions (world rule).
 3. **Plan mission:** the language model answers; every answer is checked by the validators, and the messages are
    shown round by round, as the model gets them. Then the mission per drone and the 4D plan: closest distance,
-   repairs, mission time.
+   repairs, mission time. **Stop planning** stops it at once: the model stops writing (the connection to Ollama is
+   closed) and nothing of that request is shown or flown. Speaking a new request while one is being planned replaces
+   it.
 4. **Preview** plays the plan on the map (1×, 4×, 10×), without the simulator.
 5. **Fleet** (under the map): one row per drone with status, what it can do (carry, camera), payload, battery and,
    in World 2, range (the distance it can still fly and land with the 20 % reserve). Drones that cannot fly are red.

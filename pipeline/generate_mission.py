@@ -296,7 +296,33 @@ def default_ctx(world):
     return 6144 if world.get("version") == 2 else 4096
 
 
-def ask_llm(messages, model, schema, use_format, think, temperature, seed, ctx, max_answer=MAX_ANSWER):
+class Cancelled(Exception):
+    """The dispatcher stopped the planning (Stop planning in the panel)."""
+
+
+def _ask_streaming(body, cancel):
+    """Same request, but streamed, so that the panel can stop it: closing the connection makes Ollama stop writing.
+    The answer is the same as without streaming (same model, seed and temperature)."""
+    body = dict(body, stream=True)
+    content, thinking, out = [], [], {}
+    with requests.post(f"{OLLAMA}/api/chat", json=body, timeout=600, stream=True) as r:
+        if r.status_code != 200:
+            raise RuntimeError(f"Ollama answered {r.status_code}: {r.text[:300]}")
+        for line in r.iter_lines():
+            if cancel.is_set():
+                raise Cancelled()
+            if not line:
+                continue
+            out = json.loads(line)
+            content.append(out.get("message", {}).get("content", ""))
+            thinking.append(out.get("message", {}).get("thinking", "") or "")
+    if cancel.is_set():
+        raise Cancelled()
+    out["message"] = {"content": "".join(content), "thinking": "".join(thinking)}
+    return out
+
+
+def ask_llm(messages, model, schema, use_format, think, temperature, seed, ctx, max_answer=MAX_ANSWER, cancel=None):
     body = {"model": model, "messages": messages, "stream": False, "keep_alive": "30m",
             "options": {"temperature": temperature, "seed": seed, "num_ctx": ctx, "num_predict": max_answer}}
     if os.environ.get("TOPIC11_NUM_GPU"):        # force N model layers onto the GPU (99 = all)
@@ -306,11 +332,14 @@ def ask_llm(messages, model, schema, use_format, think, temperature, seed, ctx, 
     if think is not None:
         body["think"] = think
     t0 = time.time()
-    r = requests.post(f"{OLLAMA}/api/chat", json=body, timeout=600)
+    if cancel is not None:                       # the panel: can be stopped
+        out = _ask_streaming(body, cancel)
+    else:                                        # command line and evaluations: unchanged
+        r = requests.post(f"{OLLAMA}/api/chat", json=body, timeout=600)
+        if r.status_code != 200:
+            raise RuntimeError(f"Ollama answered {r.status_code}: {r.text[:300]}")
+        out = r.json()
     wall = time.time() - t0
-    if r.status_code != 200:
-        raise RuntimeError(f"Ollama answered {r.status_code}: {r.text[:300]}")
-    out = r.json()
     ns = lambda k: out.get(k, 0) / 1e9
     timing = {"wall_s": round(wall, 2), "load_s": round(ns("load_duration"), 2),
               "prompt_tokens": out.get("prompt_eval_count", 0), "answer_tokens": out.get("eval_count", 0),
@@ -346,9 +375,12 @@ def run_one(request, args, world, schema):
 
     total = {"wall_s": 0.0, "load_s": 0.0, "answer_tokens": 0, "generate_s": 0.0}
     rounds_log, walls, mission, errors, first_errors, notes = [], [], None, None, None, []
+    cancel = getattr(args, "cancel", None)                    # set by the panel's Stop planning
     for rnd in range(args.correct + 1):                       # round 0 = first answer, then corrections
+        if cancel is not None and cancel.is_set():
+            raise Cancelled()
         answer, thinking, timing = ask_llm(messages, args.model, schema, not args.no_format, args.think,
-                                           args.temperature, args.seed, args.ctx)
+                                           args.temperature, args.seed, args.ctx, cancel=cancel)
         for k in total:
             total[k] += timing.get(k, 0)
         walls.append(timing["wall_s"])

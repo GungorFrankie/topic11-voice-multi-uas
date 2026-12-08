@@ -277,6 +277,7 @@ class Job:
         self.stamp, self.rounds_cache, self.plan, self.plan_file, self.row = None, {}, None, None, {}
         self.fly_proc, self.fly_lines, self.fly_result = None, [], {}
         self.return_file = None                          # second plan: back to the start positions
+        self.cancel = threading.Event()                  # Stop planning
 
     # rounds are read back from the files run_one writes, so they also show up while the model is still working
     def _stamp_guess(self):
@@ -331,7 +332,7 @@ class Job:
             schema = load_schema(self.world)
             args = Namespace(prompt=gm.default_prompt(self.world), model=gm.DEFAULT_MODEL, no_format=False, think=False,
                              temperature=0.0, seed=42, ctx=gm.default_ctx(self.world), correct=o["rounds"], feedback="all", tag="panel",
-                             allocator=o["allocator"] and self.world.get("version") == 2)
+                             allocator=o["allocator"] and self.world.get("version") == 2, cancel=self.cancel)
             t = time.time()
             result, mission = gm.run_one(o["request"], args, self.world, schema)
             gm.log_row(result)
@@ -339,6 +340,8 @@ class Job:
             self.result = {k: result[k] for k in ("outcome", "rounds_used", "errors_per_round", "wall_s", "allocator", "file")}
             self.row.update(llm_s=round(time.time() - t, 2), rounds=result["rounds_used"], outcome=result["outcome"],
                             mission_file=result["file"])
+            if self.cancel.is_set():
+                return
             if not mission.get("tasks"):
                 self.row["result"] = "refused by validators" if "system" in result["outcome"] else "refused by model"
                 rp.finish(self.row, t_all, 1, mission.get("reasoning", ""))
@@ -355,6 +358,8 @@ class Job:
                 plan = planner4d.compile4d(mission, self.world, planner, o["sep"], workdir=out / "work")
             except Exception as e:                       # fail closed, as in run_pipeline.py
                 plan = {"status": "REFUSED", "reason": f"compiler error: {e}", "history": []}
+            if self.cancel.is_set():                     # stopped while the compiler was working: no plan to show
+                return
             self.plan, self.plan_file = plan, out / "trajectories.json"
             self.plan_file.write_text(json.dumps(plan, indent=2))
             self.row["compiler_s"] = round(time.time() - t, 2)
@@ -382,11 +387,23 @@ class Job:
                 elif ret:
                     back = f" The way back was refused ({ret['reason']}): the drones stay where they land."
             self._stop("planned", f"Plan ready: {sep}.{back} Preview it on the map or fly it.")
+        except gm.Cancelled:                             # Stop planning: the stage is already "stopped"
+            pass
         except Exception as e:
             self._stop("error", f"{type(e).__name__}: {e}")
 
     def _stop(self, stage, message):
-        self.stage, self.message = stage, message
+        if not self.cancel.is_set():                     # after Stop planning, "stopped" stays
+            self.stage, self.message = stage, message
+
+    def stop_planning(self):
+        """Stop planning: shown at once; the model stops writing at its next word (the connection to Ollama is
+        closed), a compiler that is already running finishes in the background and its plan is not used."""
+        if self.stage not in ("llm", "compile"):
+            return False, "Nothing is being planned."
+        self.cancel.set()
+        self.stage, self.message = "stopped", "Planning stopped. Change the request (or speak again), then Plan mission."
+        return True, self.message
 
     # ---- stage 4: flight
     def fly(self):
@@ -660,6 +677,7 @@ def make_handler(panel):
                       "/api/plan": lambda: panel.plan(body),
                       "/api/fly": panel.fly,
                       "/api/abort": lambda: panel.job.abort() if panel.job else (False, "No flight is running."),
+                      "/api/plan/stop": lambda: panel.job.stop_planning() if panel.job else (False, "Nothing is being planned."),
                       "/api/evals/start": lambda: panel.evals.start(body.get("runs", [])),
                       "/api/evals/stop": panel.evals.stop,
                       "/api/quit": panel.quit}
