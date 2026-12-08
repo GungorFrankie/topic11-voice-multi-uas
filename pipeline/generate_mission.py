@@ -440,7 +440,7 @@ def run_one(request, args, world, schema):
               "wall_per_round": ";".join(str(w) for w in walls),
               "correct_rounds_max": args.correct, "rounds_used": len(rounds_log) - 1,
               "errors_per_round": " > ".join(rounds_log), "first_valid": not first_errors,
-              "outcome": outcome, "parsed": mission is not None, "schema_ok": True,
+              "outcome": outcome,
               "executable": bool(mission.get("tasks")), "n_tasks": len(mission.get("tasks", [])),
               "problems": " | ".join(e["message"] for e in (errors or [])), "file": f"missions/{stamp}.json",
               "allocator": " / ".join(notes) if notes else ""}

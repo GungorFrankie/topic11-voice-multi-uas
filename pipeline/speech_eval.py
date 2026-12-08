@@ -63,16 +63,20 @@ def transcribe_speaker(tr, tests, world, files, folder):
     """Transcripts of one speaker (cached in transcripts.json; a new recording is transcribed again)."""
     cache_path = folder / "transcripts.json"
     cache = json.loads(cache_path.read_text()) if cache_path.exists() else {}
+    # a transcript is reused only for the same recording AND the same Whisper settings and world vocabulary
+    settings = {"model": tr.model_name, "device": tr.device, "compute_type": tr.compute_type,
+                "vocabulary": speech.vocabulary(world)}
     for n, f in files.items():
         key = str(n)
-        if key in cache and cache[key].get("file") == f.name and cache[key].get("mtime") == f.stat().st_mtime:
+        c = cache.get(key, {})
+        if c.get("file") == f.name and c.get("mtime") == f.stat().st_mtime and c.get("settings") == settings:
             continue
         if not 1 <= n <= len(tests):
             print(f"  {f.name}: no request {n} in this test set, skipped")
             continue
         cat, req, exp, state = tests[n - 1]
         r = tr.transcribe(f, ev.apply_state(world, state))
-        r.update(file=f.name, mtime=f.stat().st_mtime, typed=req, **speech.wer(req, r["text"]))
+        r.update(file=f.name, mtime=f.stat().st_mtime, settings=settings, typed=req, **speech.wer(req, r["text"]))
         cache[key] = r
         print(f"  {n:02d}  WER {r['wer']:.2f}  {r['text']}")
         cache_path.write_text(json.dumps(cache, indent=1))

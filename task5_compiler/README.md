@@ -38,11 +38,15 @@ is built by `scripts/install_4dplanning.sh` (see [SETUP.md](../SETUP.md), step 6
 3. **Planning:** writes a `.3dmap` and a `.3dscen` file, runs
    `preflight_plan -m … -a … -k N -t 10 --roundTrip 0 --screen 0`, and reads the cell paths back.
 4. **Own separation check:** goes through the full timeline of every drone, including hovering and waiting,
-   and finds all time steps where two drones are closer than `--sep` (default 0.3 m in `planner4d.py`).
+   and finds all time steps where two drones are closer than `--sep` (default 0.4 m, as in the pipeline and the panel).
 5. **Repair:** delays the leg of the drone that started later by 3 steps (1.2 s) and plans again. After 20
    repairs without a conflict-free plan, the mission is REFUSED (fail closed).
 6. **Output:** the cell paths are simplified to the waypoints where the direction changes or a wait starts,
    then converted to metres and seconds in `trajectories.json`.
+7. **Check on the flown paths:** the closest distance is also computed on these waypoints, continuously (straight,
+   constant speed between them, while both drones are in the air): `flown_min_distance_m`. Step 4 checks whole time
+   steps of the cube paths; the simplification and the time between steps can bring two drones a little closer. For
+   now this is reported (with a warning below `--sep`), not a reason to refuse.
 
 4DPlanning in short: C++17 (Boost, Eigen). Input is a voxel map and a scenario with start cell, goal cell, start
 time, radius and speed per agent. Output is one cell per time step; a repeated cell means waiting. The method is

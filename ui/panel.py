@@ -444,6 +444,7 @@ class Panel:
         self.sim, self.args = Simulator(args.sim), args
         self.job, self.n, self.ollama, self.ollama_t = None, 0, False, 0
         self.evals, self.server, self.voice = EvalRunner(), None, Voice()
+        self.job_lock = threading.Lock()                 # one job at a time, also with two Plan clicks at once
         # closing the window stops the panel (--exit-when-closed, used by the desktop icon): every open page polls
         # /api/state with its own id and says goodbye when it is closed; a reload brings a new id within a second
         self.pages, self.pages_lock, self.page_ever = {}, threading.Lock(), False
@@ -494,9 +495,12 @@ class Panel:
             except RuntimeError as e:
                 return False, f"Cannot read the fleet from the simulator: {e}"
             opts["fleet"] = "; ".join(notes) or "all drones at their start positions"
-        self.n += 1
-        self.job = Job(self.n, opts, world)
-        threading.Thread(target=self.job.run, daemon=True).start()
+        with self.job_lock:
+            if self.job and self.job.stage in ("llm", "compile", "flying"):
+                return False, "A request is still being processed."
+            self.n += 1
+            job = self.job = Job(self.n, opts, world)
+        threading.Thread(target=job.run, daemon=True).start()
         return True, "started"
 
     def page_seen(self, page):

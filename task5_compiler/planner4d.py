@@ -392,6 +392,45 @@ def compress(tl_u, grid, dt, tol=0.75):
     return [{"t": round(ts[i] * dt, 2), **dict(zip("xyz", grid.metres(tl_u[ts[i]])))} for i in keep]
 
 
+def flown_distance(trajectories):
+    """Closest distance between two drones on the paths they really fly: the compressed waypoints, straight
+    between them at constant speed, only while both are in the air (between their first and last waypoints; takeoff
+    and landing are vertical below them, as in verify(), which also compares common time steps only). verify() checks
+    the cube timelines at whole time steps; compress() may move a path by up to tol cubes, and two drones can come
+    closer between two steps. Exact per interval (relative motion is linear there).
+    Returns (distance m, time s, (drone a, drone b)), or (None, None, None) for one drone."""
+    def at(wps, t):
+        if t <= wps[0]["t"]:
+            return [wps[0][k] for k in "xyz"]
+        for p, q in zip(wps, wps[1:]):
+            if t <= q["t"]:
+                f = (t - p["t"]) / ((q["t"] - p["t"]) or 1e-9)
+                return [p[k] + f * (q[k] - p[k]) for k in "xyz"]
+        return [wps[-1][k] for k in "xyz"]
+
+    best = (math.inf, None, None)
+    for a, b in itertools.combinations(sorted(trajectories), 2):
+        wa, wb = trajectories[a], trajectories[b]
+        lo, hi = max(wa[0]["t"], wb[0]["t"]), min(wa[-1]["t"], wb[-1]["t"])
+        if lo > hi:                                       # never in the air at the same time
+            continue
+        ts = sorted({lo, hi} | {w["t"] for w in wa + wb if lo <= w["t"] <= hi})
+        for t0, t1 in zip(ts, ts[1:]):
+            r0 = [p - q for p, q in zip(at(wa, t0), at(wb, t0))]
+            r1 = [p - q for p, q in zip(at(wa, t1), at(wb, t1))]
+            v = [y - x for x, y in zip(r0, r1)]
+            vv = sum(x * x for x in v)
+            s = 0.0 if vv < 1e-12 else max(0.0, min(1.0, -sum(x * y for x, y in zip(r0, v)) / vv))
+            d = math.dist([0, 0, 0], [x + s * y for x, y in zip(r0, v)])
+            if d < best[0]:
+                best = (d, t0 + s * (t1 - t0), (a, b))
+        if len(ts) == 1:
+            d = math.dist(at(wa, ts[0]), at(wb, ts[0]))
+            if d < best[0]:
+                best = (d, ts[0], (a, b))
+    return (None, None, None) if best[1] is None else (round(best[0], 3), round(best[1], 2), best[2])
+
+
 def plot(result, out_png, world):
     try:
         import matplotlib
@@ -426,7 +465,7 @@ def plot(result, out_png, world):
 
 
 # ---------------------------------------------------------------- main loop
-def compile4d(mission, world, planner="straight", sep=0.3, res=RES, max_repairs=20, delay_steps=3,
+def compile4d(mission, world, planner="straight", sep=0.4, res=RES, max_repairs=20, delay_steps=3,
               workdir=Path("plan4d_work"), cutoff=10):
     grid = Grid(res)
     dt = res / CRUISE_SPEED
@@ -469,13 +508,16 @@ def compile4d(mission, world, planner="straight", sep=0.3, res=RES, max_repairs=
                 return {"status": "REFUSED", "reason": low, "min_sep_m": sep, "history": history,
                         "planning_time_s": round(time.time() - t_start, 3)}
             alone = worst[1] is None                          # one drone only: no distance to report
+            trajectories = {u: compress(tl[u], grid, dt) for u in tl}
+            flown = flown_distance(trajectories)              # reported, not (yet) a reason to refuse
             return {"status": "OK", "dt_s": dt, "res_m": res, "min_sep_m": sep,
                     "min_distance_m": None if alone else round(worst[0] * res, 3), "closest_pair": worst[2],
                     "closest_at_s": None if alone else round(worst[1] * dt, 2), "repairs": it,
                     "planning_time_s": round(time.time() - t_start, 3),
                     "delays_steps": {legs[k]["task"]: v for k, v in delay.items()},
                     "history": history,
-                    "trajectories": {u: compress(tl[u], grid, dt) for u in tl},
+                    "flown_min_distance_m": flown[0], "flown_closest_at_s": flown[1], "flown_closest_pair": flown[2],
+                    "trajectories": trajectories,
                     "camera_points": camera_points(program, end, dt)}
         # repair the first problem in time
         if blocked and (not conflicts or blocked[0][0] <= min(conflicts)[0]):
@@ -508,7 +550,7 @@ def compile4d(mission, world, planner="straight", sep=0.3, res=RES, max_repairs=
             "planning_time_s": round(time.time() - t_start, 3)}
 
 
-def compile_return(plan, world, planner="straight", sep=0.3, workdir=Path("plan4d_work_return")):
+def compile_return(plan, world, planner="straight", sep=0.4, workdir=Path("plan4d_work_return")):
     """Second plan after a mission: every drone that landed away from its start position flies back and lands there.
     Built as an ordinary mission (takeoff, goto, land) from where the drones landed, so it is planned, checked and
     repaired like any other; giving way happens on the ground. Returns None if every drone is already home."""
@@ -537,7 +579,7 @@ def main():
     ap.add_argument("mission")
     ap.add_argument("--world", default=str(WORLD))
     ap.add_argument("--planner", default="straight", help="path to preflight_plan, or 'straight'")
-    ap.add_argument("--sep", type=float, default=0.3, help="minimum distance between drones [m]")
+    ap.add_argument("--sep", type=float, default=0.4, help="minimum distance between drones [m]")
     ap.add_argument("--res", type=float, default=RES, help="cube size [m]")
     ap.add_argument("--max-repairs", type=int, default=20)
     ap.add_argument("--out", default="plan4d_out")
@@ -568,6 +610,10 @@ def main():
         print(f"OK after {res['repairs']} repairs: closest {res['min_distance_m']} m "
               f"({res['closest_pair'][0]}-{res['closest_pair'][1]} at {res['closest_at_s']} s), "
               f"required {res['min_sep_m']} m, planning time {res['planning_time_s']} s")
+        fd = res.get("flown_min_distance_m")
+        if fd is not None:
+            print(f"  on the flown paths (waypoints, continuous): closest {fd} m at {res['flown_closest_at_s']} s"
+                  + (f"  WARNING: below the required {res['min_sep_m']} m" if fd < res["min_sep_m"] else ""))
     else:
         print(f"OK: one drone only, planning time {res['planning_time_s']} s")
     for u, cps in res.get("camera_points", {}).items():

@@ -15,6 +15,11 @@
 - **Stop planning** (Mission tab): stops a request while the model or the compiler is working; the panel asks
   Ollama in streaming mode so that closing the connection stops the model (same answer as before: same seed and
   temperature; the command line and the evaluations are unchanged). A new spoken request replaces one being planned.
+- **Review fixes (8 Dec 2026):** the speech transcript cache is reused only with the same Whisper model, device and
+  world vocabulary; the Speech tab checks the test set, speaker and request number of every audio request; two Plan
+  clicks at once can no longer start two jobs; unused log fields `parsed` / `schema_ok` removed. Compiler: the
+  default separation of `planner4d.py` is 0.4 m like the pipeline (all callers already passed 0.4 m, so no result
+  changes), and the closest distance on the flown paths is reported (`flown_min_distance_m`).
 - **Panel fix:** when Plan mission, Fly or Stop planning is refused (e.g. 4DPlanning not found), the reason stays
   on screen; before, the next refresh replaced it with the previous job's message.
 - **Quit closes the window at once:** no message page. A flight and a simulator started from the panel are stopped;

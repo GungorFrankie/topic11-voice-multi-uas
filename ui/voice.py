@@ -78,6 +78,8 @@ class Voice:
         return {"saved": path.name, "recorded": sorted(speech_eval.recordings(set_name, speaker).get(speaker, {}))}
 
     def audio(self, set_name, speaker, n):
+        self._tests(set_name)                            # known test set only
+        self._folder(set_name, speaker)                  # valid speaker name only (no path outside the recordings)
         f = speech_eval.recordings(set_name, speaker).get(speaker, {}).get(n)
         if not f:
             raise FileNotFoundError("no recording")
@@ -91,6 +93,8 @@ class Voice:
         typed = None
         if set_name and n:
             tests, world = self._tests(set_name)
+            if not 1 <= n <= len(tests):
+                raise ValueError(f"no request {n} in this test set")
             cat, typed, _, state = tests[n - 1]
             world = ev.apply_state(world, state)
         with tempfile.NamedTemporaryFile(suffix=ext_of(ctype)) as f:
