@@ -395,20 +395,25 @@ function chooseMissionWorld(w){
 $("#m-world").querySelectorAll("button").forEach(b => b.onclick = () => chooseMissionWorld(b.dataset.w));
 $("#s-world").querySelectorAll("button").forEach(b => b.onclick = () => { sWorld = b.dataset.w; seg($("#s-world"), sWorld); });
 
+// a refused button (Plan mission, Fly, Stop planning): its message stays until the job changes, instead of being
+// replaced by the job's own message at the next refresh
+let actionError = null;
+const keepError = (r) => { actionError = r.ok ? null : {message: r.message, n: S?.job?.n, stage: S?.job?.stage}; };
 $("#b-plan").onclick = async () => {
   const body = {world:mWorld, request:$("#m-req").value, rounds:+$("#m-rounds").value, allocator:$("#m-alloc").value === "1",
                 sep:+$("#m-sep").value, planner:$("#m-planner").value, start:$("#m-start").value, home:$("#m-home").value === "1"};
   const r = await api("/api/plan", body);
+  keepError(r);
   setMsg($("#m-msg"), r.ok ? "Sent to the language model ..." : r.message, r.ok ? "info" : "bad");
   preview = {t:0, playing:false, last:0};
   refresh();
 };
 $("#b-fly").onclick = async () => {
-  const r = await api("/api/fly", {}); preview.playing = false;
+  const r = await api("/api/fly", {}); preview.playing = false; keepError(r);
   if (!r.ok) setMsg($("#m-msg"), r.message, "bad");
   refresh();
 };
-$("#b-pstop").onclick = async () => { const r = await api("/api/plan/stop", {}); if (!r.ok) setMsg($("#m-msg"), r.message, "bad"); refresh(); };
+$("#b-pstop").onclick = async () => { const r = await api("/api/plan/stop", {}); keepError(r); if (!r.ok) setMsg($("#m-msg"), r.message, "bad"); refresh(); };
 $("#b-abort").onclick = async () => { const r = await api("/api/abort", {}); setMsg($("#m-msg"), r.message, r.ok ? "warn" : "bad"); };
 async function simStart(force){
   const r = await api("/api/sim/start", {world:sWorld, headless:$("#s-headless").checked, force});
@@ -632,8 +637,9 @@ function renderJob(job){
   $("#m-out").classList.remove("hidden");
   if (job.n !== lastJobN) { lastJobN = job.n; if (job.opts.world !== mWorld) chooseMissionWorld(job.opts.world); $("#m-req").value = job.opts.request; }
   const kind = {error:"bad", refused:"warn", stopped:"warn", flight_failed:"bad", flown:"ok", planned:"ok"}[job.stage] || "info";
-  setMsg($("#m-msg"), job.message + (["llm","compile"].includes(job.stage) ? `  (${job.elapsed} s)` : "")
-         + (job.opts.fleet ? `  · Fleet from the simulator: ${job.opts.fleet}` : ""), kind);
+  if (actionError && actionError.n === job.n && actionError.stage === job.stage) setMsg($("#m-msg"), actionError.message, "bad");
+  else setMsg($("#m-msg"), job.message + (["llm","compile"].includes(job.stage) ? `  (${job.elapsed} s)` : "")
+              + (job.opts.fleet ? `  · Fleet from the simulator: ${job.opts.fleet}` : ""), kind);
   const st = stepState(job);
   for (const [k, id] of [["llm","#s-llm"],["val","#s-val"],["comp","#s-comp"],["fly","#s-fly"]]) $(id).className = "step " + st[k];
 
