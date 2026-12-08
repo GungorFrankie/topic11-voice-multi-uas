@@ -83,7 +83,7 @@ fi
 
 echo "9. Speech input (optional)"
 python3 -c "import faster_whisper" 2>/dev/null && pass "faster-whisper (Whisper)" \
-  || info "speech input not installed (optional)" "pip install --user faster-whisper   (SETUP.md, step 10)"
+  || info "speech input not installed (optional)" "python3 -m pip install --user --break-system-packages faster-whisper   (SETUP.md, step 10)"
 
 echo
 [ $bad -eq 0 ] && echo "All required parts are in place ($ok checks OK)." \

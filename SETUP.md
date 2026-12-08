@@ -191,11 +191,14 @@ Run `bash ui/install_desktop.sh` again after moving or updating the repository. 
 ## Step 10 · Speech input (Whisper, Task 6)
 
 Spoken requests are turned into text on this computer by Whisper (through `faster-whisper`). It is optional: everything
-else works without it.
+else works without it. Ubuntu 24.04 refuses a plain `pip install` ("externally-managed-environment"); with `--user
+--break-system-packages` the package goes into your home folder (`~/.local`) only, and Ubuntu's own packages stay as
+they are. The second line checks that.
 
 ```bash
 sudo apt install -y python3-pip
-pip install --user faster-whisper        # Ubuntu 24.04: add --break-system-packages
+python3 -m pip install --user --break-system-packages faster-whisper
+python3 -c "import numpy, matplotlib, faster_whisper; print('ok')"
 cd ~/topic11-voice-multi-uas
 python3 pipeline/speech.py --download    # loads the "small" model once (about 0.5 GB)
 ```

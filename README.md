@@ -49,7 +49,7 @@ troubleshooting table, is **[SETUP.md](SETUP.md)**. In short:
 | 7 | 4D planner | `bash scripts/install_4dplanning.sh` |
 | 8 | Check everything | `bash scripts/check_setup.sh` |
 | 9 | **Desktop icon** | `bash ui/install_desktop.sh` |
-| 10 | Speech input (optional) | `sudo apt install -y python3-pip`, `pip install --user faster-whisper` and `python3 pipeline/speech.py --download` |
+| 10 | Speech input (optional) | `sudo apt install -y python3-pip`, `python3 -m pip install --user --break-system-packages faster-whisper`, `python3 pipeline/speech.py --download` |
 
 Step 9 puts **Topic 11 Mission Planner** on the desktop (on Windows also in the Start menu). A double-click starts
 everything that is needed in the background and opens the control panel in its own window.

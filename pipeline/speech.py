@@ -105,7 +105,8 @@ class Transcriber:
             try:
                 from faster_whisper import WhisperModel
             except ImportError:
-                raise RuntimeError("Speech input needs faster-whisper:  pip install faster-whisper   (see SETUP.md)")
+                raise RuntimeError("Speech input needs faster-whisper:  python3 -m pip install --user "
+                                   "--break-system-packages faster-whisper   (SETUP.md, step 10)")
             self._model = WhisperModel(self.model_name, device=self.device, compute_type=self.compute_type)
         return self._model
 
@@ -132,7 +133,10 @@ def main():
     args = ap.parse_args()
     tr = Transcriber(args.model, args.device)
     if args.download:
-        tr.load()
+        try:
+            tr.load()
+        except RuntimeError as e:
+            sys.exit(str(e))
         print(f"Whisper model '{args.model}' is ready.")
         return
     if not args.audio:
